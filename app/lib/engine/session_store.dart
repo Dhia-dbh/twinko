@@ -43,8 +43,10 @@ class SessionStore {
 
   Future<void> saveProgress(ReviewSession s) => _write(_progress, {
         'savedAt': DateTime.now().toIso8601String(),
+        'current': s.index,
         'decisions': [
-          for (final d in s.decisions) {'keep': [...d.keep], 'deleted': [...d.deleted], 'freed': d.freedBytes},
+          for (final d in s.decisions)
+            {'group': d.group, 'keep': [...d.keep], 'deleted': [...d.deleted], 'freed': d.freedBytes},
         ],
       });
 
@@ -62,18 +64,21 @@ class SessionStore {
           ),
       ];
       final decisions = <Decision>[];
+      int? current;
       if (await _progress.exists()) {
         final pr = jsonDecode(await _progress.readAsString()) as Map<String, dynamic>;
-        for (final d in pr['decisions'] as List) {
+        current = pr['current'] as int?;
+        for (final (i, d) in (pr['decisions'] as List).indexed) {
           decisions.add(Decision(
+            d['group'] as int? ?? i, // older saves decided groups in order
             {...(d['keep'] as List).cast<String>()},
             {...(d['deleted'] as List).cast<String>()},
             d['freed'] as int,
           ));
         }
       }
-      if (decisions.length > groups.length) return null;
-      return ReviewSession(groups, decisions);
+      if (decisions.any((d) => d.group < 0 || d.group >= groups.length)) return null;
+      return ReviewSession(groups, decisions, current);
     } catch (_) {
       return null; // unreadable save: treat as none
     }

@@ -83,10 +83,47 @@ void main() {
     expect((s.index, s.bytesFreed), (1, 20));
     // Only 'd' actually reached the trash.
     s.record({'c'}, {'d'});
-    expect((s.isDone, s.bytesFreed, s.photosDeleted), (true, 60, 2));
+    expect((s.isDone, s.index, s.bytesFreed, s.photosDeleted), (true, null, 60, 2));
     expect(s.undo().deleted, {'d'});
+    expect(s.index, 1);
     s.record({}, {'c', 'd', 'e'}); // delete all
     expect(s.bytesFreed, 140);
+  });
+
+  test('groups can be skipped, revisited and reviewed again', () {
+    final s = ReviewSession([...groups(), PhotoGroup([p('f', 1), p('g', 2)], GroupReason.burst)]);
+    s.index = 1; // skip the first group
+    s.record({'c', 'd'}, {'e'});
+    expect(s.index, 2);
+    s.record({'f'}, {'g'});
+    expect(s.index, 0); // wraps back to the skipped one
+
+    s.index = 1; // a reviewed group shows only what was kept
+    expect(s.current.photos.map((x) => x.id), ['c', 'd']);
+    s.record({'c', 'd'}, {}); // nothing changed: no history entry
+    expect((s.decisions.length, s.index), (2, 0));
+
+    s.index = 1;
+    s.record({'c'}, {'d'});
+    expect((s.trashedIn(1), s.groupsTrimmed, s.bytesFreed), (2, 2, 92));
+    expect(s.decisionFor(1)!.keep, {'c'});
+    s.undo(); // back to the first review of group 1
+    expect(s.index, 1);
+    expect(s.decisionFor(1)!.keep, {'c', 'd'});
+    s.undo(); // undo goes by when decisions were made: group 2 was next
+    expect((s.index, s.isReviewed(2), s.remaining), (2, false, 2));
+  });
+
+  test('saves from before skipping existed still load', () async {
+    final dir = await Directory.systemTemp.createTemp('twinko_test');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SessionStore(dir, 'folder:/photos');
+    await store.start(ReviewSession(groups()));
+    final progress = dir.listSync().whereType<File>().singleWhere((f) => f.path.endsWith('.progress.json'));
+    progress.writeAsStringSync('{"savedAt":"x","decisions":[{"keep":["a"],"deleted":["b"],"freed":20}]}');
+    final back = (await store.load())!;
+    expect(back.decisionFor(0)!.deleted, {'b'});
+    expect(back.index, 1);
   });
 
   test('saved progress reloads after every decision', () async {
@@ -98,10 +135,16 @@ void main() {
     s.record({'a'}, {'b'});
     await store.saveProgress(s);
 
-    final back = (await store.load())!;
+    var back = (await store.load())!;
     expect(back.index, 1);
     expect(back.current.photos.map((x) => x.id), ['c', 'd', 'e']);
     expect(back.decisions.single.deleted, {'b'});
+    await store.clear();
+
+    final skipped = ReviewSession(groups())..index = 1; // left after skipping ahead
+    await store.start(skipped);
+    back = (await store.load())!;
+    expect(back.index, 1);
     expect(await SessionStore(dir, 'folder:/other').load(), isNull);
     await store.clear();
     expect(await store.load(), isNull);

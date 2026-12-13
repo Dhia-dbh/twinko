@@ -6,18 +6,26 @@ import 'format.dart';
 
 /// Shown once every group is decided.  The photos are already in the trash.
 class DoneView extends StatelessWidget {
-  const DoneView({super.key, required this.session, required this.source, required this.busy, required this.onUndo});
+  const DoneView({
+    super.key,
+    required this.session,
+    required this.source,
+    required this.busy,
+    required this.onUndo,
+    required this.onBrowse,
+  });
 
   final ReviewSession session;
   final PhotoSource source;
   final bool busy;
   final VoidCallback? onUndo;
+  final VoidCallback onBrowse;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final s = session;
-    final groups = s.decisions.where((d) => d.deleted.isNotEmpty).length;
+    final groups = s.groupsTrimmed;
     final muted = theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant);
 
     return PopScope(
@@ -54,6 +62,13 @@ class DoneView extends StatelessWidget {
                       ),
                     ],
                     const Spacer(),
+                    OutlinedButton.icon(
+                      onPressed: busy ? null : onBrowse,
+                      icon: const Icon(Icons.grid_view_rounded),
+                      label: const Text('All groups'),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    ),
+                    const SizedBox(height: 8),
                     FilledButton(
                       onPressed: busy ? null : () => Navigator.of(context).pop(),
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),

@@ -12,9 +12,10 @@ String formatBytes(int bytes) {
   return '${v >= 100 ? v.round() : v.toStringAsFixed(1)} ${units[u]}';
 }
 
-String formatCount(int n, String one, [String? many]) => '${_thousands(n)} ${n == 1 ? one : (many ?? '${one}s')}';
+String formatCount(int n, String one, [String? many]) => '${formatNumber(n)} ${n == 1 ? one : (many ?? '${one}s')}';
 
-String _thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+/// 12,345
+String formatNumber(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

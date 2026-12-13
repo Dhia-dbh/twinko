@@ -13,6 +13,7 @@ import '../sources/folder_source.dart';
 import '../sources/gallery_source.dart';
 import '../sources/photo_source.dart';
 import 'format.dart';
+import 'groups_view.dart';
 import 'review_screen.dart';
 
 bool get _isMobile => Platform.isAndroid || Platform.isIOS;
@@ -86,10 +87,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (src != null) {
       final store = await SessionStore.open(src.key);
       saved = await store.load();
-      if (saved != null && saved.isDone) {
-        await store.clear();
-        saved = null;
-      }
     }
     if (mounted) setState(() => _saved = saved);
   }
@@ -136,23 +133,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return ok;
   }
 
-  /// Reopens the saved review, dropping photos that are gone since.
-  Future<void> _continue() async {
+  /// Reopens the saved review at group [at] (else where it was left),
+  /// dropping photos deleted elsewhere since from the groups still to review.
+  Future<void> _continue({int? at}) async {
     final s = _saved;
     final source = _source;
     if (s == null || source == null || !await _ensureAccess()) return;
     setState(() => _progress = const ScanProgress('Reopening review'));
     try {
-      for (final g in s.groups.skip(s.index)) {
-        final shown = (await source.present(g.photos)).toSet();
+      final open = [for (var i = 0; i < s.groups.length; i++) if (!s.isReviewed(i)) s.groups[i]];
+      final shown = (await source.present([for (final g in open) ...g.photos])).toSet();
+      for (final g in open) {
         g.photos.retainWhere(shown.contains);
       }
-      final rest = [for (final g in s.groups.skip(s.index)) if (g.photos.length >= 2) g];
-      s.groups
-        ..removeRange(s.index, s.groups.length)
-        ..addAll(rest);
+      if (at != null) s.index = at;
+      s.settle();
       final store = await SessionStore.open(source.key);
-      await store.start(s);
       if (!mounted) return;
       setState(() => _progress = null);
       await _review(source, s, store);
@@ -166,9 +162,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _browse() async {
+    final s = _saved, source = _source;
+    if (s == null || source == null) return;
+    final i = await Navigator.of(context).push<int>(
+      MaterialPageRoute(builder: (_) => GroupsView(session: s, source: source)),
+    );
+    if (i != null && mounted) await _continue(at: i);
+  }
+
   Future<void> _discard() async {
     final src = _source;
     if (src == null) return;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Discard this review?'),
+        content: Text('Your choices are forgotten. Photos already in the ${src.trashName} stay there.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(c).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(c).colorScheme.error),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
     await (await SessionStore.open(src.key)).clear();
     if (mounted) setState(() => _saved = null);
   }
@@ -315,7 +336,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   _ScanStatus(progress: _progress!, onCancel: _scanner == null ? null : () => _scanner?.cancel())
                 else ...[
                   if (_saved != null) ...[
-                    _SavedReview(session: _saved!, onContinue: _continue, onDiscard: _discard),
+                    _SavedReview(session: _saved!, onContinue: _continue, onBrowse: _browse, onDiscard: _discard),
                     const SizedBox(height: 16),
                     OutlinedButton.icon(
                       onPressed: _specs == null ? null : _scan,
@@ -364,9 +385,9 @@ class _SectionLabel extends StatelessWidget {
 }
 
 class _SavedReview extends StatelessWidget {
-  const _SavedReview({required this.session, required this.onContinue, required this.onDiscard});
+  const _SavedReview({required this.session, required this.onContinue, required this.onBrowse, required this.onDiscard});
   final ReviewSession session;
-  final VoidCallback onContinue, onDiscard;
+  final VoidCallback onContinue, onBrowse, onDiscard;
 
   @override
   Widget build(BuildContext context) {
@@ -379,19 +400,32 @@ class _SavedReview extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Review in progress', style: theme.textTheme.titleMedium),
+            Text(s.isDone ? 'Review finished' : 'Review in progress', style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
-              '${formatCount(s.remaining, 'group')} left of ${s.groups.length}'
+              '${s.isDone ? '${formatCount(s.reviewed, 'group')} reviewed' : '${formatCount(s.remaining, 'group')} left of ${formatNumber(s.groups.length)}'}'
               '${s.bytesFreed > 0 ? ' · ${formatBytes(s.bytesFreed)} freed' : ''}',
               style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
             Row(
               children: [
-                FilledButton(onPressed: onContinue, child: const Text('Continue')),
-                const SizedBox(width: 8),
-                TextButton(onPressed: onDiscard, child: const Text('Discard progress')),
+                if (!s.isDone) ...[
+                  FilledButton(onPressed: onContinue, child: const Text('Continue')),
+                  const SizedBox(width: 8),
+                ],
+                TextButton.icon(
+                  onPressed: onBrowse,
+                  icon: const Icon(Icons.grid_view_rounded),
+                  label: const Text('All groups'),
+                ),
+                const Spacer(),
+                IconButton(
+                  onPressed: onDiscard,
+                  tooltip: 'Discard progress',
+                  color: theme.colorScheme.error,
+                  icon: const Icon(Icons.delete_outline),
+                ),
               ],
             ),
           ],

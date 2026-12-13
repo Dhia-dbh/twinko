@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:exif/exif.dart';
@@ -153,10 +154,13 @@ class FolderSource extends PhotoSource {
   }
 
   @override
-  Future<List<Photo>> present(List<Photo> photos) async => [
-        for (final ph in photos)
-          if (await File(ph.path!).exists()) ph,
-      ];
+  Future<List<Photo>> present(List<Photo> photos) async {
+    // One pass on a background isolate: awaiting each check on the UI isolate
+    // costs ~7 ms a file (22 s for 3,000 photos).
+    final paths = [for (final ph in photos) ph.path!];
+    final there = await Isolate.run(() => [for (final x in paths) File(x).existsSync()]);
+    return [for (var i = 0; i < photos.length; i++) if (there[i]) photos[i]];
+  }
 
   /// `gio trash --list` prints `trash:///name<TAB>/original/path` per item.
   Future<void> _linuxRestore(Set<String> paths) async {

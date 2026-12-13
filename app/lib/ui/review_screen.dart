@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +13,7 @@ import '../sources/photo_source.dart';
 import 'format.dart';
 import 'photo_viewer.dart';
 import 'done_view.dart';
+import 'groups_view.dart';
 
 enum ReviewMode { one, several }
 
@@ -32,10 +34,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
   ReviewSession get s => widget.session;
 
   ReviewMode _mode = ReviewMode.one;
+
+  /// A reviewed group shows what was kept, all selected, to un-keep from.
+  ReviewMode get _shownMode => s.index != null && s.isReviewed(s.index!) ? ReviewMode.several : _mode;
   Set<String> _keep = {};
 
   /// Photo just tapped in "Keep one" mode, shown kept until it is applied.
   String? _picked;
+
+  String? _lastTap;
+  Timer? _tapWindow;
   bool _forward = true;
 
   /// Moving photos to or from the trash; input is ignored meanwhile.
@@ -53,7 +61,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   void _resetSelection() {
     _picked = null;
-    _keep = s.isDone ? {} : {s.current.photos[s.current.suggested].id};
+    final i = s.index;
+    if (i == null) {
+      _keep = {};
+    } else {
+      final g = s.current;
+      // A reviewed group shows what was kept, so all of it starts kept.
+      _keep = s.isReviewed(i) ? {for (final p in g.photos) p.id} : {g.photos[g.suggested].id};
+    }
   }
 
   void _setMode(ReviewMode m) {
@@ -63,7 +78,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   void _say(String text, {SnackBarAction? action}) {
     final m = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    m.showSnackBar(SnackBar(content: Text(text), action: action));
+    final wide = MediaQuery.sizeOf(context).width > 600;
+    m.showSnackBar(SnackBar(content: Text(text), action: action, width: wide ? 400 : null));
   }
 
   Future<void> _save() async {
@@ -76,7 +92,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   /// Trashes the current group's photos outside [keep], records it, moves on.
   Future<void> _commit(Set<String> keep) async {
-    if (_busy || s.isDone) return;
+    if (_busy || s.index == null) return;
     final drop = s.dropping(keep);
     setState(() => _busy = true);
     var gone = <String>{};
@@ -105,7 +121,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     });
     if (gone.length < drop.length) {
       _say('${formatCount(drop.length - gone.length, 'photo')} could not be moved to the ${widget.source.trashName}.');
-    } else if (keep.isEmpty && !s.isDone) {
+    } else if (keep.isEmpty && gone.isNotEmpty && s.index != null) {
       // On the done screen its own undo button would sit under the snackbar.
       _say('${formatCount(gone.length, 'photo')} moved to the ${widget.source.trashName}.',
           action: SnackBarAction(label: 'Undo', onPressed: _undo));
@@ -120,7 +136,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Future<void> _undo() async {
     if (_busy || !s.canUndo) return;
     final d = s.decisions.last;
-    final g = s.groups[s.index - 1];
+    final g = s.groups[d.group];
     setState(() => _busy = true);
     var restored = <String>{};
     if (d.deleted.isNotEmpty) {
@@ -136,15 +152,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
     s.undo();
     // Photos that did not come back can no longer be shown.
-    final shown = (await widget.source.present(g.photos)).toSet();
-    g.photos.retainWhere(shown.contains);
+    g.photos.removeWhere((p) => d.deleted.contains(p.id) && !restored.contains(p.id));
     await _save();
     if (!mounted) return;
     setState(() {
       _busy = false;
       _forward = false;
       _resetSelection();
-      final kept = {for (final p in g.photos) if (d.keep.contains(p.id)) p.id};
+      final kept = {for (final p in s.current.photos) if (d.keep.contains(p.id)) p.id};
       if (kept.isNotEmpty) _keep = kept;
     });
     if (restored.length < d.deleted.length) {
@@ -152,23 +167,48 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
   }
 
-  void _select(Photo p) {
+  /// Acts on the first tap at once; a second tap on the same photo within the
+  /// double-tap window takes the first back and opens the viewer instead.
+  void _tap(Photo p) {
+    final again = _lastTap == p.id;
+    _tapWindow?.cancel();
+    _lastTap = again ? null : p.id;
+    if (!again) {
+      _tapWindow = Timer(kDoubleTapTimeout, () => _lastTap = null);
+      return _select(p, hold: kDoubleTapTimeout);
+    }
+    if (_busy) return;
+    setState(() {
+      if (_shownMode == ReviewMode.one) {
+        _picked = null; // cancels the pending commit
+      } else if (!_keep.remove(p.id)) {
+        _keep.add(p.id);
+      }
+    });
+    _open(s.current.photos.indexOf(p));
+  }
+
+  /// [hold] keeps a "Keep one" pick on screen before it is applied.
+  void _select(Photo p, {Duration? hold}) {
     if (_busy || _picked != null) return;
-    if (_mode == ReviewMode.one) {
+    if (_shownMode == ReviewMode.one) {
       HapticFeedback.selectionClick();
       setState(() => _picked = p.id);
-      final delay = MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 180);
+      final delay =
+          hold ?? (MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 180));
       Timer(delay, () {
         if (mounted && _picked == p.id) _commit({p.id});
       });
-    } else if (!_keep.contains(p.id)) {
+    } else {
       HapticFeedback.selectionClick();
-      setState(() => _keep.add(p.id));
+      setState(() {
+        if (!_keep.remove(p.id)) _keep.add(p.id);
+      });
     }
   }
 
   void _unselect(Photo p) {
-    if (_busy || _mode != ReviewMode.several || !_keep.contains(p.id)) return;
+    if (_busy || _shownMode != ReviewMode.several || !_keep.contains(p.id)) return;
     HapticFeedback.selectionClick();
     setState(() => _keep.remove(p.id));
   }
@@ -182,7 +222,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         group: s.current,
         source: widget.source,
         initial: index,
-        keepOne: _mode == ReviewMode.one,
+        keepOne: _shownMode == ReviewMode.one,
         kept: _keep,
       ),
       transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
@@ -195,18 +235,36 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
   }
 
+  /// Shows every group; the one picked is reviewed next.
+  Future<void> _browse() async {
+    if (_busy) return;
+    final i = await Navigator.of(context).push<int>(
+      MaterialPageRoute(builder: (_) => GroupsView(session: s, source: widget.source)),
+    );
+    if (i == null || !mounted) return;
+    setState(() {
+      _forward = s.index == null || i > s.index!;
+      s.index = i;
+      _resetSelection();
+    });
+    await _save();
+  }
+
   void _leave() {
     if (!_busy) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (s.isDone) {
-      return DoneView(session: s, source: widget.source, busy: _busy, onUndo: s.canUndo ? _undo : null);
+    final i = s.index;
+    if (i == null) {
+      return DoneView(
+          session: s, source: widget.source, busy: _busy, onUndo: s.canUndo ? _undo : null, onBrowse: _browse);
     }
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final g = s.current;
+    final reviewed = s.isReviewed(i);
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     final n = math.min(9, g.photos.length);
 
@@ -220,7 +278,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 _unselect(g.photos[i]),
           },
           const SingleActivator(LogicalKeyboardKey.enter): () {
-            if (_mode == ReviewMode.several && _keep.isNotEmpty) _commit(_keep);
+            if (_shownMode == ReviewMode.several && _keep.isNotEmpty) _commit(_keep);
           },
           const SingleActivator(LogicalKeyboardKey.keyA): _keepAll,
           const SingleActivator(LogicalKeyboardKey.delete): _deleteAll,
@@ -228,6 +286,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               _setMode(_mode == ReviewMode.one ? ReviewMode.several : ReviewMode.one),
           const SingleActivator(LogicalKeyboardKey.keyZ, control: true): _undo,
           const SingleActivator(LogicalKeyboardKey.backspace): _undo,
+          const SingleActivator(LogicalKeyboardKey.keyG): _browse,
           const SingleActivator(LogicalKeyboardKey.escape): _leave,
         },
         child: Focus(
@@ -235,16 +294,35 @@ class _ReviewScreenState extends State<ReviewScreen> {
           child: Scaffold(
             appBar: AppBar(
               automaticallyImplyLeading: false,
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${s.index + 1} of ${s.groups.length}'),
-                  Text(
-                    s.bytesFreed > 0 ? '${formatBytes(s.bytesFreed)} freed' : 'Nothing deleted yet',
-                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+              title: Tooltip(
+                message: 'All groups',
+                child: InkWell(
+                  onTap: _busy ? null : _browse,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${i + 1} of ${s.groups.length}'),
+                            Text(
+                              '${formatCount(s.remaining, 'group')} left'
+                              '${s.bytesFreed > 0 ? ' · ${formatBytes(s.bytesFreed)} freed' : ''}',
+                              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(Icons.grid_view_rounded, size: 20, color: muted),
+                      ],
+                    ),
                   ),
-                ],
+                ),
               ),
+              titleSpacing: 8,
               actions: [
                 IconButton(icon: const Icon(Icons.undo), tooltip: 'Undo', onPressed: s.canUndo && !_busy ? _undo : null),
                 TextButton(onPressed: _busy ? null : _leave, child: const Text('Continue later')),
@@ -266,19 +344,23 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         ButtonSegment(value: ReviewMode.several, icon: Icon(Icons.done_all), label: Text('Keep several')),
                       ],
                       showSelectedIcon: false,
-                      selected: {_mode},
-                      onSelectionChanged: (v) => _setMode(v.single),
+                      selected: {_shownMode},
+                      onSelectionChanged: reviewed ? null : (v) => _setMode(v.single),
                     ),
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                     child: Column(
                       children: [
-                        Text(describeGroup(g), style: theme.textTheme.bodyMedium?.copyWith(color: muted), textAlign: TextAlign.center),
+                        Text(describeGroup(s.groups[i]),
+                            style: theme.textTheme.bodyMedium?.copyWith(color: muted), textAlign: TextAlign.center),
                         Text(
-                          _mode == ReviewMode.one
-                              ? 'Tap the photo to keep · double-tap to view'
-                              : 'Tap to keep · long-press to un-keep · double-tap to view',
+                          reviewed
+                              ? 'Reviewed: ${g.photos.length} kept, ${s.trashedIn(i)} in the ${widget.source.trashName}'
+                                  ' · tap to un-keep'
+                              : _shownMode == ReviewMode.one
+                                  ? 'Tap the photo to keep · double-tap to view'
+                                  : 'Tap to keep or un-keep · double-tap to view',
                           style: theme.textTheme.bodySmall?.copyWith(color: muted),
                           textAlign: TextAlign.center,
                         ),
@@ -303,29 +385,39 @@ class _ReviewScreenState extends State<ReviewScreen> {
                             ),
                           );
                         },
-                        child: _GroupGrid(
+                        child: g.photos.isEmpty
+                            ? Center(
+                                key: ValueKey(s.index),
+                                child: Text('Every photo of this group is in the ${widget.source.trashName}.',
+                                    style: theme.textTheme.bodyLarge?.copyWith(color: muted)),
+                              )
+                            : _GroupGrid(
                           key: ValueKey(s.index),
                           group: g,
                           source: widget.source,
-                          mode: _mode,
+                          mode: _shownMode,
                           keep: _keep,
                           picked: _picked,
-                          onSelect: _select,
+                          onSelect: _tap,
                           onUnselect: _unselect,
                           onOpen: _open,
                         ),
                       ),
                     ),
                   ),
-                  _BottomBar(
-                    mode: _mode,
-                    keepCount: _keep.length,
-                    busy: _busy,
-                    onKeepAll: _keepAll,
-                    onDeleteAll: _deleteAll,
-                    onNext: _keep.isEmpty ? null : () => _commit(_keep),
-                  ),
                 ],
+              ),
+            ),
+            // Here rather than in the body, so snackbars float above the buttons.
+            bottomNavigationBar: SafeArea(
+              top: false,
+              child: _BottomBar(
+                mode: _shownMode,
+                keepCount: _keep.length,
+                busy: _busy,
+                onKeepAll: _keepAll,
+                onDeleteAll: _deleteAll,
+                onNext: _keep.isEmpty ? null : () => _commit(_keep),
               ),
             ),
           ),
@@ -505,7 +597,7 @@ class _PhotoTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'Photo ${index + 1} of $count, ${formatBytes(photo.bytes)}${status.isEmpty ? '' : ', $status'}',
-      onTapHint: 'keep',
+      onTapHint: state == _TileState.kept && onUnselect != null ? 'do not keep' : 'keep',
       onLongPressHint: onUnselect == null ? null : 'do not keep',
       child: AnimatedScale(
         scale: dropped ? 0.94 : 1,
@@ -531,7 +623,7 @@ class _PhotoTile extends StatelessWidget {
                 ),
                 Material(
                   type: MaterialType.transparency,
-                  child: InkWell(onTap: onTap, onDoubleTap: onOpen, onLongPress: onUnselect, onSecondaryTap: onUnselect),
+                  child: InkWell(onTap: onTap, onLongPress: onUnselect, onSecondaryTap: onUnselect),
                 ),
                 // A decoration absorbs hits, which would make kept tiles deaf.
                 if (kept)

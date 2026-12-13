@@ -18,12 +18,13 @@ Finds photos of the same moment, lets you keep the best and sends the rest to th
    - **Look-alikes:** very similar anywhere in the library, for backups whose dates were lost.
 3. **Review** one group at a time:
    - **Keep one:** tap a photo to keep it and move on.
-   - **Keep several:** tap to keep, long-press to un-keep, then **Next**.
+   - **Keep several:** tap to keep or un-keep, then **Next**.
    - **Double-tap** a photo for full screen (swipe on phones, arrows on desktop).
    - **Keep all** or **Delete all** decide the whole group.
 4. **Trash at once:** each choice goes to the system trash (Android trash, Linux trash, Windows Recycle Bin) as you make it, and progress is saved after every group.
    - **Undo** restores the last group from the trash.
    - **Continue later** returns to the review, even after a crash.
+5. **All groups:** tap the group counter (or **All groups** on the home screen) to see every group, reviewed ones first. Open any group to change what you kept, or skip ahead.
 
 ## Models
 
@@ -56,10 +57,11 @@ On Android 12+, allow **media management** from the home screen, so trashing a g
 
 | Key | Action |
 |---|---|
-| `1`–`9` / `Shift`+`1`–`9` | keep / un-keep photo |
+| `1`–`9` / `Shift`+`1`–`9` | toggle / un-keep photo |
 | `Enter` | next (keep several) |
 | `A` / `Delete` | keep all / delete all |
 | `M` | switch mode |
+| `G` | all groups |
 | `Ctrl`+`Z` | undo |
 | `←` `→` / `Esc` | full screen: previous, next / close |
 | `Esc` | continue later |

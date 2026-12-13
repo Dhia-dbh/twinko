@@ -38,16 +38,22 @@ class GallerySource extends PhotoSource {
     return state.hasAccess;
   }
 
-  @override
-  Future<List<Photo>> list({void Function(int found)? onProgress}) async {
+  /// Every image in the library, 500 at a time.
+  Stream<List<AssetEntity>> _pages() async* {
     final paths = await PhotoManager.getAssetPathList(type: RequestType.image, onlyAll: true);
-    if (paths.isEmpty) return [];
+    if (paths.isEmpty) return;
     final all = paths.first;
     final total = await all.assetCountAsync;
-    final photos = <Photo>[];
     const page = 500;
     for (var start = 0; start < total; start += page) {
-      final assets = await all.getAssetListRange(start: start, end: start + page);
+      yield await all.getAssetListRange(start: start, end: start + page);
+    }
+  }
+
+  @override
+  Future<List<Photo>> list({void Function(int found)? onProgress}) async {
+    final photos = <Photo>[];
+    await for (final assets in _pages()) {
       for (final a in assets) {
         _assets[a.id] = a;
         final created = a.createDateSecond ?? 0;
@@ -133,13 +139,25 @@ class GallerySource extends PhotoSource {
 
   @override
   Future<List<Photo>> present(List<Photo> photos) async {
-    final out = <Photo>[];
-    for (final p in photos) {
-      final a = await AssetEntity.fromId(p.id);
-      if (a == null) continue;
-      _assets[p.id] = a;
-      out.add(p);
+    // A lookup per photo is a platform call each; past a few dozen, paging
+    // through the whole library is far quicker.
+    if (photos.length <= 50) {
+      final out = <Photo>[];
+      for (final p in photos) {
+        final a = await AssetEntity.fromId(p.id);
+        if (a == null) continue;
+        _assets[p.id] = a;
+        out.add(p);
+      }
+      return out;
     }
-    return out;
+    final ids = <String>{};
+    await for (final assets in _pages()) {
+      for (final a in assets) {
+        _assets[a.id] = a;
+        ids.add(a.id);
+      }
+    }
+    return [for (final p in photos) if (ids.contains(p.id)) p];
   }
 }
