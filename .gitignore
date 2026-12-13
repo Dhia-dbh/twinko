@@ -1,0 +1,4 @@
+# Raw model downloads (rebuilt by tools/prepare_models.py)
+/models/
+*.log
+__pycache__/

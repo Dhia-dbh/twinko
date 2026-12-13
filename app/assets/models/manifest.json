@@ -1,0 +1,61 @@
+{
+  "mobile": {
+    "file": "mobilenetv4_small.onnx",
+    "size": 224,
+    "dim": 960,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "weak": 0.72,
+    "strong": 0.9,
+    "source": "timm/mobilenetv4_conv_small.e2400_r224_in1k",
+    "license": "apache-2.0"
+  },
+  "balanced": {
+    "file": "dinov2_small_q8.onnx",
+    "size": 224,
+    "dim": 384,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "weak": 0.7,
+    "strong": 0.88,
+    "source": "facebook/dinov2-small",
+    "license": "apache-2.0"
+  },
+  "accurate": {
+    "file": "dinov2_base.onnx",
+    "url": "https://huggingface.co/onnx-community/dinov2-base/resolve/main/onnx/model.onnx",
+    "output": "last_hidden_state",
+    "size": 224,
+    "dim": 768,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "weak": 0.82,
+    "strong": 0.92,
+    "source": "facebook/dinov2-base",
+    "license": "apache-2.0"
+  }
+}
