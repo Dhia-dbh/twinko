@@ -168,6 +168,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
                         Expanded(
                           child: Text(
                             [
+                              if (p.timeReliable && p.takenAt != null) _hms(p.takenAt!),
                               if (p.width > 0) '${p.width}×${p.height}',
                               if (p.bytes > 0) formatBytes(p.bytes),
                             ].join(' · '),
@@ -220,3 +221,5 @@ class _Arrow extends StatelessWidget {
     );
   }
 }
+
+String _hms(DateTime d) => [d.hour, d.minute, d.second].map((x) => x.toString().padLeft(2, '0')).join(':');

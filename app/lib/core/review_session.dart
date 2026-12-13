@@ -55,10 +55,11 @@ class ReviewSession {
           if (!keep.contains(p.id)) p,
       ];
 
-  /// Records the current group's outcome and moves to the next group that
-  /// needs review, wrapping around to earlier ones skipped.
-  void record(Set<String> keep, Set<String> deleted) {
-    final i = index!;
+  /// Records the outcome of [group] (default: the current one).  Deciding
+  /// the current group moves on to the next that needs review, wrapping
+  /// around to earlier ones skipped.
+  void record(Set<String> keep, Set<String> deleted, {int? group}) {
+    final i = group ?? index!;
     // Reviewing a group again without deleting anything changes nothing.
     if (!(isReviewed(i) && deleted.isEmpty)) {
       final freed = groups[i].photos.where((p) => deleted.contains(p.id)).fold(0, (s, p) => s + p.bytes);
@@ -66,12 +67,13 @@ class ReviewSession {
       decisions.add(d);
       _latest[i] = d;
     }
-    index = _nextOpen(i);
+    if (i == index) index = _nextOpen(i);
   }
 
-  /// Takes back the latest decision and shows its group again; the caller
-  /// should restore its [Decision.deleted] photos.
-  Decision undo() {
+  /// Takes back the latest decision and, with [reopen] (or when nothing is
+  /// on screen), shows its group again; the caller should restore its
+  /// [Decision.deleted] photos.
+  Decision undo({bool reopen = true}) {
     final d = decisions.removeLast();
     final before = decisions.lastWhere((x) => x.group == d.group, orElse: () => d);
     if (identical(before, d)) {
@@ -79,7 +81,7 @@ class ReviewSession {
     } else {
       _latest[d.group] = before;
     }
-    index = d.group;
+    if (reopen || index == null) index = d.group;
     return d;
   }
 

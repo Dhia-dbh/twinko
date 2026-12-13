@@ -165,10 +165,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _browse() async {
     final s = _saved, source = _source;
     if (s == null || source == null) return;
+    final store = await SessionStore.open(source.key);
+    if (!mounted) return;
     final i = await Navigator.of(context).push<int>(
-      MaterialPageRoute(builder: (_) => GroupsView(session: s, source: source)),
+      MaterialPageRoute(builder: (_) => GroupsView(session: s, source: source, store: store)),
     );
-    if (i != null && mounted) await _continue(at: i);
+    if (!mounted) return;
+    setState(() {}); // groups may have been deleted there
+    if (i != null) await _continue(at: i);
   }
 
   Future<void> _discard() async {

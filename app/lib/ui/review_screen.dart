@@ -8,10 +8,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/photo.dart';
 import '../core/review_session.dart';
+import '../engine/reviewer.dart';
 import '../engine/session_store.dart';
 import '../sources/photo_source.dart';
 import 'format.dart';
 import 'photo_viewer.dart';
+import 'place_text.dart';
 import 'done_view.dart';
 import 'groups_view.dart';
 
@@ -32,6 +34,7 @@ class ReviewScreen extends StatefulWidget {
 
 class _ReviewScreenState extends State<ReviewScreen> {
   ReviewSession get s => widget.session;
+  late final _reviewer = Reviewer(s, widget.source, widget.store);
 
   ReviewMode _mode = ReviewMode.one;
 
@@ -84,7 +87,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   Future<void> _save() async {
     try {
-      await widget.store.saveProgress(s);
+      await _reviewer.save();
     } catch (e) {
       if (mounted) _say('Could not save progress: $e');
     }
@@ -92,26 +95,19 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   /// Trashes the current group's photos outside [keep], records it, moves on.
   Future<void> _commit(Set<String> keep) async {
-    if (_busy || s.index == null) return;
-    final drop = s.dropping(keep);
+    final i = s.index;
+    if (_busy || i == null) return;
     setState(() => _busy = true);
-    var gone = <String>{};
-    Object? error;
-    try {
-      if (drop.isNotEmpty) gone = await widget.source.delete(drop);
-    } catch (e) {
-      error = e;
-    }
+    final r = await _reviewer.trash(i, keep);
     if (!mounted) return;
-    if (drop.isNotEmpty && gone.isEmpty) {
+    if (r.failed) {
       setState(() {
         _busy = false;
         _picked = null;
       });
-      _say(error == null ? 'Nothing was moved to the ${widget.source.trashName}.' : 'Could not delete: $error');
+      _say(r.error == null ? 'Nothing was moved to the ${widget.source.trashName}.' : 'Could not delete: ${r.error}');
       return;
     }
-    s.record(keep, gone);
     await _save();
     if (!mounted) return;
     setState(() {
@@ -119,11 +115,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _forward = true;
       _resetSelection();
     });
-    if (gone.length < drop.length) {
-      _say('${formatCount(drop.length - gone.length, 'photo')} could not be moved to the ${widget.source.trashName}.');
-    } else if (keep.isEmpty && gone.isNotEmpty && s.index != null) {
+    if (r.gone.length < r.asked) {
+      _say('${formatCount(r.asked - r.gone.length, 'photo')} could not be moved to the ${widget.source.trashName}.');
+    } else if (keep.isEmpty && r.gone.isNotEmpty && s.index != null) {
       // On the done screen its own undo button would sit under the snackbar.
-      _say('${formatCount(gone.length, 'photo')} moved to the ${widget.source.trashName}.',
+      _say('${formatCount(r.gone.length, 'photo')} moved to the ${widget.source.trashName}.',
           action: SnackBarAction(label: 'Undo', onPressed: _undo));
     }
   }
@@ -135,24 +131,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
   /// Reopens the previous group, bringing its photos back from the trash.
   Future<void> _undo() async {
     if (_busy || !s.canUndo) return;
-    final d = s.decisions.last;
-    final g = s.groups[d.group];
     setState(() => _busy = true);
-    var restored = <String>{};
-    if (d.deleted.isNotEmpty) {
-      try {
-        restored = await widget.source.restore([for (final p in g.photos) if (d.deleted.contains(p.id)) p]);
-      } catch (_) {}
-      if (!mounted) return;
-      if (restored.isEmpty) {
-        setState(() => _busy = false);
-        _say('Could not bring the photos back. They are still in the ${widget.source.trashName}.');
-        return;
-      }
+    final r = await _reviewer.undo();
+    if (!mounted) return;
+    if (r == null) {
+      setState(() => _busy = false);
+      _say('Could not bring the photos back. They are still in the ${widget.source.trashName}.');
+      return;
     }
-    s.undo();
-    // Photos that did not come back can no longer be shown.
-    g.photos.removeWhere((p) => d.deleted.contains(p.id) && !restored.contains(p.id));
+    final (:decision, :restored) = r;
+    final d = decision;
     await _save();
     if (!mounted) return;
     setState(() {
@@ -238,13 +226,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
   /// Shows every group; the one picked is reviewed next.
   Future<void> _browse() async {
     if (_busy) return;
+    final before = s.index;
     final i = await Navigator.of(context).push<int>(
-      MaterialPageRoute(builder: (_) => GroupsView(session: s, source: widget.source)),
+      MaterialPageRoute(builder: (_) => GroupsView(session: s, source: widget.source, store: widget.store)),
     );
-    if (i == null || !mounted) return;
+    if (!mounted) return;
+    // Groups may have been deleted there, the current one included.
+    if (i == null && s.index == before) return setState(() {});
     setState(() {
-      _forward = s.index == null || i > s.index!;
-      s.index = i;
+      if (i != null) s.index = i;
+      _forward = before == null || s.index == null || s.index! > before;
       _resetSelection();
     });
     await _save();
@@ -296,28 +287,35 @@ class _ReviewScreenState extends State<ReviewScreen> {
               automaticallyImplyLeading: false,
               title: Tooltip(
                 message: 'All groups',
-                child: InkWell(
-                  onTap: _busy ? null : _browse,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('${i + 1} of ${s.groups.length}'),
-                            Text(
-                              '${formatCount(s.remaining, 'group')} left'
-                              '${s.bytesFreed > 0 ? ' · ${formatBytes(s.bytesFreed)} freed' : ''}',
-                              style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(width: 8),
-                        Icon(Icons.grid_view_rounded, size: 20, color: muted),
-                      ],
+                child: Material(
+                  color: theme.colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    onTap: _busy ? null : _browse,
+                    borderRadius: BorderRadius.circular(14),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 6, 16, 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.grid_view_rounded, size: 22, color: theme.colorScheme.onSecondaryContainer),
+                          const SizedBox(width: 10),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${i + 1} of ${s.groups.length}',
+                                  style: theme.textTheme.titleMedium
+                                      ?.copyWith(color: theme.colorScheme.onSecondaryContainer)),
+                              Text(
+                                '${formatCount(s.remaining, 'group')} left'
+                                '${s.bytesFreed > 0 ? ' · ${formatBytes(s.bytesFreed)} freed' : ''}',
+                                style: theme.textTheme.bodySmall
+                                    ?.copyWith(color: theme.colorScheme.onSecondaryContainer.withValues(alpha: 0.75)),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -352,15 +350,17 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                     child: Column(
                       children: [
-                        Text(describeGroup(s.groups[i]),
-                            style: theme.textTheme.bodyMedium?.copyWith(color: muted), textAlign: TextAlign.center),
+                        PlaceText(
+                          group: s.groups[i],
+                          source: widget.source,
+                          leading: groupTime(s.groups[i]),
+                          style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                          textAlign: TextAlign.center,
+                        ),
                         Text(
                           reviewed
-                              ? 'Reviewed: ${g.photos.length} kept, ${s.trashedIn(i)} in the ${widget.source.trashName}'
-                                  ' · tap to un-keep'
-                              : _shownMode == ReviewMode.one
-                                  ? 'Tap the photo to keep · double-tap to view'
-                                  : 'Tap to keep or un-keep · double-tap to view',
+                              ? 'Reviewed · ${s.trashedIn(i)} in the ${widget.source.trashName}'
+                              : 'Double-tap a photo to see it full screen',
                           style: theme.textTheme.bodySmall?.copyWith(color: muted),
                           textAlign: TextAlign.center,
                         ),

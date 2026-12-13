@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twinko/core/grouper.dart';
 import 'package:twinko/core/photo.dart';
 import 'package:twinko/core/review_session.dart';
+import 'package:twinko/engine/places.dart';
 import 'package:twinko/engine/session_store.dart';
 import 'package:twinko/sources/folder_source.dart';
 
@@ -112,6 +113,21 @@ void main() {
     expect(s.decisionFor(1)!.keep, {'c', 'd'});
     s.undo(); // undo goes by when decisions were made: group 2 was next
     expect((s.index, s.isReviewed(2), s.remaining), (2, false, 2));
+  });
+
+  test('a group deleted from the gallery leaves the current group alone', () {
+    final s = ReviewSession(groups());
+    s.record({}, {'c', 'd', 'e'}, group: 1);
+    expect((s.index, s.isReviewed(1), s.remaining), (0, true, 1));
+    s.undo(reopen: false);
+    expect((s.index, s.isReviewed(1)), (0, false));
+  });
+
+  test('place names come from the nearest town, offline', () {
+    final places = Places.parse('=TN\tTunisia\n=DE\tGermany\nMonastir\tTN\t35.78\t10.83\nMunich\tDE\t48.14\t11.58\n');
+    expect(places.near(35.76, 10.81), 'Monastir, Tunisia');
+    expect(places.near(48.0, 11.5), 'Munich, Germany');
+    expect(places.near(40.0, 5.0), 'Tunisia'); // far from any town: the country of the nearest
   });
 
   test('saves from before skipping existed still load', () async {

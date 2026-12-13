@@ -24,7 +24,9 @@ Finds photos of the same moment, lets you keep the best and sends the rest to th
 4. **Trash at once:** each choice goes to the system trash (Android trash, Linux trash, Windows Recycle Bin) as you make it, and progress is saved after every group.
    - **Undo** restores the last group from the trash.
    - **Continue later** returns to the review, even after a crash.
-5. **All groups:** tap the group counter (or **All groups** on the home screen) to see every group, reviewed ones first. Open any group to change what you kept, or skip ahead.
+5. **All groups:** tap the group counter (or **All groups** on the home screen) to see every group, reviewed ones first. Open any group to change what you kept, skip ahead, or trash a whole group from its thumbnail. **To review** jumps back to the groups left.
+
+Each group shows when and where it was taken. Places are looked up offline (GeoNames towns of 5,000+ people), so locations never leave the device.
 
 ## Models
 
@@ -76,4 +78,4 @@ app/lib/ui        screens
 tools/            model preparation and evaluation
 ```
 
-Demo photos in the screenshots are Unsplash images shipped with Pop!_OS.
+Demo photos in the screenshots are Unsplash images shipped with Pop!_OS. Place names: [GeoNames](https://www.geonames.org/) (CC BY 4.0), built with `app/tool/make_places.py`.
