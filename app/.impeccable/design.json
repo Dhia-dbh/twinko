@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T19:45:00+01:00",
+  "title": "Design System: TwinKO",
+  "extensions": {
+    "colorMeta": {
+      "film": { "role": "neutral", "displayName": "Film Black" },
+      "strip": { "role": "neutral", "displayName": "Strip" },
+      "paper": { "role": "primary", "displayName": "Paper" },
+      "ink": { "role": "primary", "displayName": "Ink" },
+      "edge-print": { "role": "secondary", "displayName": "Edge Print Amber" },
+      "grease-pencil": { "role": "tertiary", "displayName": "Grease Pencil Red" }
+    },
+    "typographyMeta": {
+      "figure": { "displayName": "Figure", "purpose": "Measured values: bytes freed, group counts." },
+      "edge-print": { "displayName": "Edge print", "purpose": "Frame numbers and strip legends, amber only." }
+    },
+    "motion": [
+      { "name": "pencil-loop", "value": "550ms easeOutCubic", "purpose": "Keep circle draws itself once on load." },
+      { "name": "pencil-strike", "value": "330ms linear, staggered 130ms", "purpose": "Crosses strike after the circle; photos are never dimmed or filtered." }
+    ],
+    "breakpoints": [{ "name": "wide", "value": "880px" }]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action of each home state.",
+      "html": "<button class=\"ds-btn-primary\">Continue review</button>",
+      "css": ".ds-btn-primary{background:#F4F1EA;color:#0F0F10;height:56px;padding:0 24px;border:none;border-radius:12px;font:500 14px Roboto,sans-serif;transition:background .15s}.ds-btn-primary:hover{background:#E6E2D9}.ds-btn-primary:focus-visible{outline:2px solid #E8A33D;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined, side by side under the primary.",
+      "html": "<button class=\"ds-btn-secondary\">All groups</button>",
+      "css": ".ds-btn-secondary{background:transparent;color:#F4F1EA;height:48px;padding:0 20px;border:1px solid #2E2E30;border-radius:12px;font:500 14px Roboto,sans-serif;transition:background .15s}.ds-btn-secondary:hover{background:#1D1D1F}.ds-btn-secondary:focus-visible{outline:2px solid #E8A33D;outline-offset:2px}"
+    },
+    {
+      "name": "Contact Strip",
+      "kind": "custom",
+      "refersTo": "contact-strip",
+      "description": "Four film frames, keeper circled in grease pencil, twins crossed.",
+      "html": "<div class=\"ds-strip\"><div class=\"ds-nums\"><span>0946</span><span>0954</span><span></span><span></span></div><div class=\"ds-frames\"><i class=\"ds-keep\"></i><i class=\"ds-x\"></i><i></i><i></i></div><div class=\"ds-nums\"><span>Suggested keep</span><span>3.3 MB to free</span></div></div>",
+      "css": ".ds-strip{background:#1D1D1F;padding:14px 20px 12px;font:500 11px 'JetBrains Mono',monospace;color:#E8A33D}.ds-nums{display:flex;justify-content:space-between}.ds-frames{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.ds-frames i{aspect-ratio:3/4;background:#2A2A2C;border-radius:4px;position:relative}.ds-keep{outline:3px solid #E23B2E;outline-offset:6px;border-radius:50%!important}.ds-x{opacity:.65;background:linear-gradient(45deg,transparent 48%,#E23B2E 48% 52%,transparent 52%),linear-gradient(-45deg,transparent 48%,#E23B2E 48% 52%,transparent 52%),#2A2A2C!important}"
+    },
+    {
+      "name": "Settings Row",
+      "kind": "custom",
+      "refersTo": "settings-row",
+      "description": "Title, current value, one underlined action.",
+      "html": "<div class=\"ds-row\"><div><div>Detection</div><small>Balanced model · standard grouping</small></div><a href=\"#\">Adjust</a></div>",
+      "css": ".ds-row{display:flex;align-items:center;justify-content:space-between;min-height:64px;padding:12px 20px;border-bottom:1px solid #2E2E30;color:#F4F1EA;font:400 16px Roboto,sans-serif}.ds-row small{color:#A6A299;font-size:12px}.ds-row a{color:#F4F1EA;font-weight:500;font-size:14px;text-decoration:underline;text-decoration-color:#5A5850}.ds-row a:focus-visible{outline:2px solid #E8A33D}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Contact Sheet",
+    "overview": "A photographer's contact sheet marked in grease pencil: the keeper circled, its twins struck through. Quiet film-black chrome so the photos and the two marks carry the colour.",
+    "keyCharacteristics": ["Film-black strip of four frames at one scale", "Red grease-pencil circle and crosses", "Amber mono edge print", "Paper primary button"],
+    "rules": [
+      { "name": "Edge print only", "body": "Amber is for frame numbers, legends and scan progress only.", "section": "colors" },
+      { "name": "The pencil marks only", "body": "Red is the keep circle and the crosses, never a button or label.", "section": "colors" }
+    ],
+    "dos": ["Show the group's real photos at the same scale", "Keep figures in mono with tabular digits"],
+    "donts": ["Add film costume such as sprocket holes or grain", "Use amber or red outside their one job"]
+  }
+}

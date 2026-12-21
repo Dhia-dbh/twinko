@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 256" width="960" height="256" role="img" aria-labelledby="t"><title id="t">TwinKO lockup A</title>
+<g id="symbol"><path fill="#111" fill-rule="evenodd" d="M36 74 H92 A14 14 0 0 1 106 88 V172 A14 14 0 0 1 92 186 H36 A14 14 0 0 1 22 172 V88 A14 14 0 0 1 36 74 Z M34.1 172 A20 20 0 0 1 70.9 159.4 A15 15 0 0 1 94.0 172 Z M71 106 A11 11 0 1 0 93 106 A11 11 0 1 0 71 106 Z"/>
+<path fill="#111" fill-rule="evenodd" transform="translate(150 102) rotate(90) translate(0 -84)" d="M14 0 H70 A14 14 0 0 1 84 14 V98 A14 14 0 0 1 70 112 H14 A14 14 0 0 1 0 98 V14 A14 14 0 0 1 14 0 Z M12.1 98 A20 20 0 0 1 48.9 85.4 A15 15 0 0 1 72.0 98 Z M49 32 A11 11 0 1 0 71 32 A11 11 0 1 0 49 32 Z"/></g>
+<g id="wordmark"><path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M320 48 H400 M360 48 V184"/>
+<path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M432 104 L454 184 L476 120 L498 184 L520 104"/>
+<path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M552 104 V184"/><circle cx="552" cy="64" r="15" fill="#111"/>
+<path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M584 184 V104 M584 140 A36 36 0 0 1 656 140 V184"/>
+<path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M696 48 V184 M772 48 L704 120 M726 100 L776 184"/>
+<rect fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" x="808" y="60" width="112" height="112" rx="44"/></g>
+</svg>

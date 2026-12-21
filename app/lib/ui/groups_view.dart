@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/review_session.dart';
 import '../engine/reviewer.dart';
+import '../engine/scan_job.dart';
 import '../engine/session_store.dart';
 import '../sources/photo_source.dart';
 import 'format.dart';
@@ -12,13 +13,15 @@ import 'place_text.dart';
 
 /// Every group of a review: the reviewed ones first, then those still to
 /// review, each in review order (newest first).  Picking one pops its index;
-/// a group can also be sent to the trash whole from here.
+/// a group can also be marked for the trash whole from here.  Groups a
+/// running [scan] finds join those to review.
 class GroupsView extends StatefulWidget {
-  const GroupsView({super.key, required this.session, required this.source, required this.store});
+  const GroupsView({super.key, required this.session, required this.source, required this.store, this.scan});
 
   final ReviewSession session;
   final PhotoSource source;
   final SessionStore store;
+  final ScanJob? scan;
 
   @override
   State<GroupsView> createState() => _GroupsViewState();
@@ -52,6 +55,24 @@ class _GroupsViewState extends State<GroupsView> {
 
   late ScaffoldMessengerState _messenger;
 
+  /// Groups listed so far; past it, the scan's new ones.
+  late int _seen = s.groups.length;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.scan?.addListener(_onScan);
+  }
+
+  void _onScan() {
+    if (!mounted) return;
+    setState(() {
+      for (; _seen < s.groups.length; _seen++) {
+        if (s.needsReview(_seen)) _open.add(_seen);
+      }
+    });
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -60,6 +81,7 @@ class _GroupsViewState extends State<GroupsView> {
 
   @override
   void dispose() {
+    widget.scan?.removeListener(_onScan);
     _scroll?.dispose();
     super.dispose();
   }
@@ -95,22 +117,18 @@ class _GroupsViewState extends State<GroupsView> {
     }
   }
 
+  /// Marks the whole group; it goes to the trash with the rest of the
+  /// marked photos when the review is left or finished.
   Future<void> _trash(int group) async {
     if (_busy) return;
-    setState(() => _busy = true);
-    final r = await _reviewer.trash(group, {});
-    if (!r.failed) await _save();
+    final n = s.shown(group).photos.length;
+    setState(() => _reviewer.decide(group, {}));
+    await _save();
     if (!mounted) return;
-    setState(() => _busy = false);
-    final trash = widget.source.trashName;
-    if (r.failed) {
-      _say(r.error == null ? 'Nothing was moved to the $trash.' : 'Could not delete: ${r.error}');
-    } else {
-      _say(
-        '${formatCount(r.gone.length, 'photo')} moved to the $trash.',
-        action: SnackBarAction(label: 'Undo', onPressed: _undo),
-      );
-    }
+    _say(
+      '${formatCount(n, 'photo')} marked for the ${widget.source.trashName}.',
+      action: SnackBarAction(label: 'Undo', onPressed: _undo),
+    );
   }
 
   Future<void> _undo() async {
@@ -264,7 +282,7 @@ class _GroupCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     final s = session;
     final all = s.groups[group];
-    final shown = s.shown(group).photos;
+    final shown = s.kept(group).photos;
     final reviewed = s.isReviewed(group);
     final current = s.index == group;
     final thumbs = shown.take(3).toList();

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The TwinKO mark in one colour, for the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M80,24 H176 A56,56 0 0 1 232,80 V176 A56,56 0 0 1 176,232 H80 A56,56 0 0 1 24,176 V80 A56,56 0 0 1 80,24 Z M63,122 A27,27 0 1 0 117,122 A27,27 0 1 0 63,122 Z M180.8,90.2 L197.8,107.2 L183.0,122.0 L197.8,136.8 L180.8,153.8 L166.0,139.0 L151.2,153.8 L134.2,136.8 L149.0,122.0 L134.2,107.2 L151.2,90.2 L166.0,105.0 Z"/>
+</vector>

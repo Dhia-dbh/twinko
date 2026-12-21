@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 256" width="960" height="256" role="img" aria-labelledby="t"><title id="t">TwinKO lockup B</title>
+<g id="symbol"><path fill="#111" fill-rule="evenodd" d="M80 24 H176 A56 56 0 0 1 232 80 V176 A56 56 0 0 1 176 232 H80 A56 56 0 0 1 24 176 V80 A56 56 0 0 1 80 24 Z M63 122 A27 27 0 1 0 117 122 A27 27 0 1 0 63 122 Z M151.2 153.8 L134.2 136.8 L149.0 122.0 L134.2 107.2 L151.2 90.2 L166.0 105.0 L180.8 90.2 L197.8 107.2 L183.0 122.0 L197.8 136.8 L180.8 153.8 L166.0 139.0 Z"/></g>
+<g id="wordmark"><path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M320 48 H400 M360 48 V184"/>
+<path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M432 104 L454 184 L476 120 L498 184 L520 104"/>
+<path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M552 104 V184"/><circle cx="552" cy="64" r="15" fill="#111"/>
+<path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M584 184 V104 M584 140 A36 36 0 0 1 656 140 V184"/>
+<path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M696 48 V184 M772 48 L704 120 M726 100 L776 184"/>
+<rect fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" x="808" y="60" width="112" height="112" rx="44"/></g>
+</svg>

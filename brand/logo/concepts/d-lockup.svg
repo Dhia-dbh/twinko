@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 256" width="960" height="256" role="img" aria-labelledby="t"><title id="t">TwinKO viewfinder lockup</title>
+<g id="symbol"><path fill="none" stroke="#111" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" d="M36 88 V36 H88 M168 36 H220 V88 M220 168 V220 H168 M88 220 H36 V168"/><path fill="#111" d="M74 128 A24 24 0 1 0 122 128 A24 24 0 1 0 74 128 Z M146.6 157.0 L131.0 141.4 L144.4 128.0 L131.0 114.6 L146.6 99.0 L160.0 112.4 L173.4 99.0 L189.0 114.6 L175.6 128.0 L189.0 141.4 L173.4 157.0 L160.0 143.6 Z"/></g>
+<g id="wordmark"><path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M320 48 H400 M360 48 V184"/>
+<path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M432 104 L454 184 L476 120 L498 184 L520 104"/>
+<path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M552 104 V184"/><circle cx="552" cy="64" r="15" fill="#111"/>
+<path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M584 184 V104 M584 140 A36 36 0 0 1 656 140 V184"/>
+<path fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M696 48 V184 M772 48 L704 120 M726 100 L776 184"/>
+<rect fill="none" stroke="#111" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" x="808" y="60" width="112" height="112" rx="44"/></g>
+</svg>

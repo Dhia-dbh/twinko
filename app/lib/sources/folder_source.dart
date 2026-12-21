@@ -9,11 +9,17 @@ import 'package:path/path.dart' as p;
 import '../core/photo.dart';
 import 'photo_source.dart';
 
-/// A folder on disk (typically a phone backup), scanned recursively.
+/// A folder on disk (typically a phone backup), scanned recursively, or
+/// only the photos directly in one of its subfolders.  Each keeps its own
+/// review.
 class FolderSource extends PhotoSource {
-  FolderSource(this.root);
+  FolderSource(this.root, {this.album});
 
   final String root;
+
+  /// A folder under [root] (or [root] itself) whose own photos alone are
+  /// scanned, subfolders left out.  Null for the whole tree.
+  final Album? album;
 
   /// Formats the desktop engine can decode.  HEIC is skipped: neither the
   /// Linux nor the Windows build of Flutter ships a decoder for it.
@@ -23,10 +29,39 @@ class FolderSource extends PhotoSource {
   static const trashDirName = '.twinko_trash';
 
   @override
-  String get title => p.basename(root);
+  String get title => album?.name ?? p.basename(root);
 
   @override
-  String get key => 'folder:${p.normalize(p.absolute(root))}';
+  String get key =>
+      'folder:${p.normalize(p.absolute(root))}${album == null ? '' : '#${p.normalize(p.absolute(album!.id))}'}';
+
+  /// The folders under [root] that hold photos directly, largest first, and
+  /// the number of photos in the whole tree.  Walked on another isolate.
+  static Future<(List<Album>, int)> albums(String root) => Isolate.run(() {
+    final counts = <String, int>{};
+    void walk(Directory d) {
+      final List<FileSystemEntity> entries;
+      try {
+        entries = d.listSync(followLinks: false);
+      } catch (_) {
+        return; // unreadable folder
+      }
+      for (final e in entries) {
+        if (e is Directory) {
+          if (p.basename(e.path) != trashDirName) walk(e);
+        } else if (e is File && extensions.contains(p.extension(e.path).toLowerCase())) {
+          counts[d.path] = (counts[d.path] ?? 0) + 1;
+        }
+      }
+    }
+
+    walk(Directory(root));
+    final albums = [
+      for (final MapEntry(key: dir, value: n) in counts.entries)
+        (id: dir, name: p.equals(dir, root) ? '${p.basename(root)} (top)' : p.relative(dir, from: root), count: n),
+    ]..sort((a, b) => b.count.compareTo(a.count));
+    return (albums, counts.values.fold(0, (a, b) => a + b));
+  });
 
   @override
   String get trashName => Platform.isWindows ? 'Recycle Bin' : 'trash';
@@ -34,20 +69,23 @@ class FolderSource extends PhotoSource {
   @override
   Future<List<Photo>> list({void Function(int found)? onProgress}) async {
     final photos = <Photo>[];
-    await for (final e in Directory(root).list(recursive: true, followLinks: false)) {
+    final dir = album?.id ?? root;
+    await for (final e in Directory(dir).list(recursive: album == null, followLinks: false)) {
       if (e is! File || !extensions.contains(p.extension(e.path).toLowerCase())) continue;
       if (p.split(p.relative(e.path, from: root)).any((s) => s == trashDirName)) continue;
       final st = await e.stat();
-      photos.add(Photo(
-        id: e.path,
-        path: e.path,
-        name: p.basename(e.path),
-        bytes: st.size,
-        modified: st.modified,
-        // The file time is a placeholder until EXIF is read: copies reset it.
-        takenAt: st.modified,
-        timeReliable: false,
-      ));
+      photos.add(
+        Photo(
+          id: e.path,
+          path: e.path,
+          name: p.basename(e.path),
+          bytes: st.size,
+          modified: st.modified,
+          // The file time is a placeholder until EXIF is read: copies reset it.
+          takenAt: st.modified,
+          timeReliable: false,
+        ),
+      );
       if (photos.length % 200 == 0) onProgress?.call(photos.length);
     }
     onProgress?.call(photos.length);
@@ -78,6 +116,14 @@ class FolderSource extends PhotoSource {
     } finally {
       await f?.close();
     }
+  }
+
+  @override
+  Future<String?> folder(Photo photo) async {
+    final path = photo.path;
+    if (path == null) return null;
+    final rel = p.relative(p.dirname(path), from: root);
+    return folderLabel(rel == '.' ? p.basename(root) : rel);
   }
 
   @override
@@ -138,7 +184,10 @@ class FolderSource extends PhotoSource {
         }
       } catch (_) {}
     }
-    final rest = {for (final e in want.entries) if (!back.contains(e.value)) e.key};
+    final rest = {
+      for (final e in want.entries)
+        if (!back.contains(e.value)) e.key,
+    };
     if (rest.isEmpty) return back;
     try {
       if (Platform.isLinux) {
@@ -159,7 +208,10 @@ class FolderSource extends PhotoSource {
     // costs ~7 ms a file (22 s for 3,000 photos).
     final paths = [for (final ph in photos) ph.path!];
     final there = await Isolate.run(() => [for (final x in paths) File(x).existsSync()]);
-    return [for (var i = 0; i < photos.length; i++) if (there[i]) photos[i]];
+    return [
+      for (var i = 0; i < photos.length; i++)
+        if (there[i]) photos[i],
+    ];
   }
 
   /// `gio trash --list` prints `trash:///name<TAB>/original/path` per item.

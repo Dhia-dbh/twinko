@@ -59,7 +59,14 @@ class Places {
   }
 
   static final _byGroup = Expando<Future<String?>>();
+  static final _byPhoto = Expando<Future<String?>>();
   static final _noGps = <String>{};
+
+  /// Where [photo] was taken, if it carries GPS.
+  static Future<String?> ofPhoto(Photo photo, PhotoSource source) => _byPhoto[photo] ??= () async {
+    if (!photo.hasGps && _noGps.add(photo.id)) await source.loadLocation(photo);
+    return photo.hasGps ? (await instance).near(photo.lat!, photo.lon!) : null;
+  }();
 
   /// Where [group] was taken, from its first photo with GPS.  Each photo's
   /// location is read at most once.

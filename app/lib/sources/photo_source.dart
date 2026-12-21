@@ -4,6 +4,35 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/photo.dart';
 
+/// A part of a library scanned on its own: an album on phones (Camera,
+/// Screenshots, ...), a subfolder on desktop.  [id] is the album id or the
+/// folder's path.
+typedef Album = ({String id, String name, int count});
+
+/// A friendly name for the folder at [path] ("DCIM/Camera/",
+/// "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/"): the app
+/// that saved it when the path names one, else its last folder.
+String? folderLabel(String path) {
+  final parts = path.split(RegExp(r'[/\\]')).where((s) => s.isNotEmpty && s != '.').toList();
+  if (parts.isEmpty) return null;
+  final lower = path.toLowerCase();
+  const apps = {
+    'whatsapp': 'WhatsApp',
+    'telegram': 'Telegram',
+    'instagram': 'Instagram',
+    'messenger': 'Messenger',
+    'snapchat': 'Snapchat',
+    'viber': 'Viber',
+  };
+  for (final e in apps.entries) {
+    if (lower.contains(e.key)) return e.value;
+  }
+  if (lower.contains('screenshot')) return 'Screenshots';
+  final last = parts.last;
+  if (last.toLowerCase() == 'camera' || (parts.length == 1 && last.toUpperCase() == 'DCIM')) return 'Camera';
+  return last;
+}
+
 /// Where photos come from and how they are removed.
 abstract class PhotoSource {
   /// Short label for the home screen ("Phone gallery", a folder name, ...).
@@ -32,6 +61,10 @@ abstract class PhotoSource {
   /// An encoded image (any format the platform decodes) for analysis; a
   /// thumbnail is enough.  Null if the photo can't be read.
   Future<Uint8List?> analysisBytes(Photo photo);
+
+  /// The folder [photo] lives in, named as people know it ("Camera",
+  /// "WhatsApp", "Screenshots"); null when the platform does not say.
+  Future<String?> folder(Photo photo) async => null;
 
   /// For display, decoded at roughly [size] px on the long edge.
   ImageProvider image(Photo photo, {required int size});

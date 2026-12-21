@@ -1,26 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'ui/brand.dart';
+import 'ui/format.dart';
 import 'ui/home_screen.dart';
 
 /// On desktop, `twinko <folder>` opens with that folder chosen.
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Clock.load();
   runApp(TwinkoApp(folder: args.isEmpty ? null : args.first));
-}
-
-/// The one brand colour: the "keep" accent.
-const _seed = Color(0xFF1F6F66);
-
-ThemeData _theme(Brightness b) {
-  final scheme = ColorScheme.fromSeed(seedColor: _seed, brightness: b);
-  return ThemeData(
-    colorScheme: scheme,
-    scaffoldBackgroundColor: scheme.surface,
-    appBarTheme: AppBarTheme(backgroundColor: scheme.surface, scrolledUnderElevation: 0, centerTitle: false),
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      style: ButtonStyle(visualDensity: VisualDensity.standard, tapTargetSize: MaterialTapTargetSize.padded),
-    ),
-    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
-  );
 }
 
 class TwinkoApp extends StatelessWidget {
@@ -33,8 +21,8 @@ class TwinkoApp extends StatelessWidget {
     return MaterialApp(
       title: 'TwinKO',
       debugShowCheckedModeBanner: false,
-      theme: _theme(Brightness.light),
-      darkTheme: _theme(Brightness.dark),
+      theme: twinkoTheme(Brightness.light),
+      darkTheme: twinkoTheme(Brightness.dark),
       home: HomeScreen(folder: folder),
     );
   }
