@@ -1,5 +1,5 @@
 /// What the device shows at each step of the tour: TwinKO's own screens,
-/// played by a clock. `update(t)` puts a scene at `t` in [0, 1].
+/// played in step with what Ko says. `update(t)` puts a scene at `t` in [0, 1].
 import { fit, place } from '../core/fit';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -14,11 +14,11 @@ export interface Scene {
   /** Logical size; the stage scales it to the device. */
   w: number;
   h: number;
-  seconds: number;
-  /** The moment to hold when not playing. */
-  rest: number;
-  /** Played once and left as it ends, rather than looped. */
-  once?: boolean;
+  /** Where the scene is as each line after the first begins. The scene plays
+   *  between these for as long as the lines take to say. */
+  cues: number[];
+  /** Where it is when Ko has finished talking, and stays. */
+  end: number;
   /** Drawn straight on the stage, in whatever box it is given. */
   fill?: boolean;
   /** Without a phone's frame: it draws its own. */
@@ -54,11 +54,11 @@ class Finger {
   readonly ripple = h('i');
   readonly el = h('div.finger', null, this.ripple);
   /** Moves along `keys`, pressing at each time in `taps`; gone after `until`. */
-  update(t: number, keys: [number, Point][], taps: number[], until: number, held?: [number, number]) {
+  update(t: number, keys: [number, Point][], taps: number[], until: number) {
     const [x, y] = along(t, keys);
     const tap = taps.map((at) => (t - at) / 0.06).find((u) => u >= 0 && u <= 1);
     const wave = taps.map((at) => (t - at) / 0.12).filter((u) => u >= 0 && u <= 1).at(-1);
-    const down = held && t > held[0] && t < held[1] ? 1 : tap == null ? 0 : Math.sin(tap * Math.PI);
+    const down = tap == null ? 0 : Math.sin(tap * Math.PI);
     this.el.style.transform = `translate(${x}px, ${y}px) scale(${1 - 0.18 * down})`;
     this.el.style.opacity = String(seg(t, 0, 0.04) * (1 - seg(t, until, until + 0.06)));
     this.ripple.style.opacity = wave == null ? '0' : String(0.8 * (1 - wave));
@@ -193,9 +193,8 @@ export function sheet(): Scene {
     w: 0,
     h: 0,
     fill: true,
-    seconds: 8,
-    rest: 0.7,
-    once: true,
+    cues: [0.34],
+    end: 0.96,
     resize(w, hh) {
       const row = w > hh;
       const gap = row ? w * 0.02 : 14;
@@ -210,10 +209,10 @@ export function sheet(): Scene {
       frames.forEach(({ m, el }, i) => {
         const kept = i === KEEP;
         const come = easeOut(seg(t, i * 0.1, 0.09 + i * 0.1));
-        const cross = kept ? 0 : 0.52 + (i ? 0.08 : 0);
-        m.draw(kept ? seg(t, 0.35, 0.45) : seg(t, cross, cross + 0.06));
-        const go = kept ? 0 : easeIn(seg(t, 0.75 + i * 0.02, 0.85 + i * 0.02));
-        const grow = kept ? 1 + (grown - 1) * ease(seg(t, 0.82, 0.96)) : 1;
+        const cross = kept ? 0 : 0.46 + (i ? 0.06 : 0);
+        m.draw(kept ? seg(t, 0.34, 0.5) : seg(t, cross, cross + 0.12));
+        const go = kept ? 0 : easeIn(seg(t, 0.68 + i * 0.01, 0.84 + i * 0.01));
+        const grow = kept ? 1 + (grown - 1) * ease(seg(t, 0.72, 0.96)) : 1;
         const [x, y] = at[i]!;
         el.style.transform = `translate(${x}px, ${y + 26 * (1 - come) + 90 * go}px) rotate(${go * (i ? 7 : -7)}deg) scale(${grow * (1 - 0.15 * go)})`;
         el.style.opacity = String(come * (1 - go));
@@ -313,11 +312,11 @@ export function scan(): Scene {
   return {
     el,
     ...PHONE,
-    seconds: 10,
-    rest: 0.92,
+    cues: [0.22, 0.73],
+    end: 0.88,
     update(t) {
       const open = easeOut(seg(t, 0.16, 0.22));
-      gallery.style.opacity = String(open * (1 - seg(t, 0.97, 1)));
+      gallery.style.opacity = String(open);
       find.style.transform = `scale(${t > 0.12 && t < 0.15 ? 0.97 : 1})`;
       const read = seg(t, 0.24, 0.6);
       const found = RUNS.filter(([, b]) => t >= passed(b) + 0.02).length;
@@ -351,97 +350,81 @@ export function scan(): Scene {
   };
 }
 
-/** 2 · A tap keeps one and moves on; Keep several is there for close calls. */
+/** 2 · A tap keeps one and moves on; Keep several is there for close calls:
+ *  it is left with two photos kept. */
 export function keepOne(): Scene {
   const r = new Review(statusBar());
   const one = new Tiles(['selfie-1', 'selfie-2', 'selfie-3'], 3 / 4).layout(AREA.w, AREA.h);
   const many = new Tiles(['friends-1', 'friends-2', 'friends-3', 'friends-4'], 4 / 3).layout(AREA.w, AREA.h);
-  const last = new Tiles(['couple-1', 'couple-2', 'couple-3'], 3 / 4).layout(AREA.w, AREA.h);
-  r.tiles.append(one.el, many.el, last.el);
+  r.tiles.append(one.el, many.el);
   const finger = new Finger();
   const el: HTMLElement = h('div', null, r.el, finger.el);
   const several = spot(r.several, () => el);
-  const button = spot(r.keep, () => el);
-  // Keep one; switch; pick two; keep them.
-  const [T1, SWITCH, A, B, T2] = [0.13, 0.37, 0.49, 0.6, 0.74];
-  const come = (t: number, at: number) => 380 * (1 - easeOut(seg(t, at + 0.07, at + 0.15)));
-  const go = (t: number, at: number) => -380 * easeIn(seg(t, at + 0.05, at + 0.11));
+  // Keep one; switch; pick two.
+  const [T1, SWITCH, A, B] = [0.13, 0.37, 0.49, 0.6];
   return {
     el,
     ...PHONE,
-    seconds: 9,
-    rest: 0.66,
+    cues: [0.28],
+    end: 0.72,
     update(t) {
       const picked = t > T1 + 0.015;
       one.mark(...one.tiles.map((_, i): State => (!picked ? 'none' : i === 1 ? 'kept' : 'bin')));
-      one.slide(go(t, T1));
+      one.slide(-380 * easeIn(seg(t, T1 + 0.05, T1 + 0.11)));
       const mode = t > SWITCH + 0.01;
       const kept = [t > B + 0.015 && 1, t > A + 0.015 && 2].filter((x) => x !== false);
       many.mark(...many.tiles.map((_, i): State => (!mode ? 'none' : kept.includes(i) ? 'kept' : 'ring')));
-      many.slide(t < T2 ? come(t, T1) : go(t, T2));
-      last.mark('ring', 'ring', 'ring');
-      last.slide(come(t, T2));
-      const n = t > T2 + 0.08 ? 2 : t > T1 + 0.08 ? 1 : 0;
+      many.slide(380 * (1 - easeOut(seg(t, T1 + 0.07, T1 + 0.15))));
+      const n = t > T1 + 0.08 ? 1 : 0;
       r.set(
         `${n + 1} of 35`,
-        ['', '11.4 MB to free', '18.9 MB to free'][n]!,
+        ['', '11.4 MB to free'][n]!,
         !mode,
-        !mode ? `Keep all ${n ? 4 : 3}` : n === 1 && kept.length ? `Keep ${kept.length} of 4` : 'Tap photos to keep',
-        ['Mon 12 Oct 2026 · 10:21 · Lagoa, Portugal', 'Sun 4 Oct 2026 · 16:48 · Alès, France', 'Sat 12 Sep 2026 · 18:32 · Cascais, Portugal'][n]!,
+        !mode ? `Keep all ${n ? 4 : 3}` : kept.length ? `Keep ${kept.length} of 4` : 'Tap photos to keep',
+        ['Mon 12 Oct 2026 · 10:21 · Lagoa, Portugal', 'Sun 4 Oct 2026 · 16:48 · Alès, France'][n]!,
       );
-      const [first, sw, a, b, ok] = [one.centre(1, ORIGIN), several(t), many.centre(2, ORIGIN), many.centre(1, ORIGIN), button(t)];
+      const [first, sw, a, b] = [one.centre(1, ORIGIN), several(t), many.centre(2, ORIGIN), many.centre(1, ORIGIN)];
       finger.update(
         t,
-        [[0, OFF], [0.1, first], [0.2, first], [0.34, sw], [0.4, sw], [0.46, a], [0.52, a], [0.57, b], [0.63, b], [0.71, ok], [0.77, ok], [0.86, OFF]],
-        [T1, SWITCH, A, B, T2],
-        0.79,
+        [[0, OFF], [0.1, first], [0.2, first], [0.34, sw], [0.4, sw], [0.46, a], [0.52, a], [0.57, b], [0.64, b], [0.76, OFF]],
+        [T1, SWITCH, A, B],
+        0.65,
       );
     },
   };
 }
 
-/** 3 · Double-tap for full screen, swipe to a better one, tap to keep it. */
+/** 3 · Double-tap for full screen. */
 export function compare(): Scene {
   const NAMES = ['jump-1', 'jump-2', 'jump-3'];
   const r = new Review(statusBar());
   const g = new Tiles(NAMES, 4 / 3).layout(AREA.w, AREA.h);
   r.tiles.append(g.el);
-  const title = h('b');
-  const slides = NAMES.map((n) => h('div.slide', null, shot(n), h('span.tap', null, 'Tap to keep'), h('span.badge.on', null, icon('check', 22))));
-  const thumbs = NAMES.map((n) => h('div', null, shot(n)));
+  const slide = h('div.slide', null, shot(NAMES[0]!), h('span.tap', null, 'Tap to keep'));
+  const thumbs = NAMES.map((n, i) => h(`div${i ? '' : '.on'}`, null, shot(n)));
   const viewer = h(
     'div.mock.viewer-mock.on-film',
     null,
     statusBar(true),
-    h('div.v-bar', null, icon('back'), h('span', null, title, h('small', null, 'Tap the photo to keep it and move on'))),
-    ...slides,
+    h('div.v-bar', null, icon('back'), h('span', null, h('b', null, '1 of 3'), h('small', null, 'Tap the photo to keep it and move on'))),
+    slide,
     h('div.v-strip', null, ...thumbs),
     h('div.keep-bar', null, h('span.v-meta', null, h('b', null, '20:41 · Camera'), h('small', null, '4000×3000 · 3.8 MB')), h('span.btn.fill', null, 'Keep all 3')),
   );
   const finger = new Finger();
-  const mid: Point = [180, 350];
   return {
     el: h('div', null, r.el, viewer, finger.el),
     ...PHONE,
-    seconds: 7,
-    rest: 0.76,
+    cues: [],
+    end: 0.36,
     update(t) {
-      const open = easeOut(seg(t, 0.23, 0.33)) * (1 - easeIn(seg(t, 0.93, 0.98)));
-      const page = easeOut(seg(t, 0.44, 0.56));
-      const kept = t > 0.71;
+      const open = easeOut(seg(t, 0.23, 0.34));
       g.mark('none', 'none', 'none');
       r.set('4 of 35', '26.2 MB to free', true, 'Keep all 3', 'Sat 15 Aug 2026 · 20:41');
       viewer.style.opacity = String(open);
       viewer.style.transform = `scale(${0.94 + 0.06 * open})`;
-      const at = Math.round(page);
-      setText(title, `${at + 1} of 3`);
-      slides.forEach((s, i) => {
-        s.style.transform = `translateX(${(i - page) * 372}px)`;
-        s.classList.toggle('kept', i === 1 && kept);
-      });
-      thumbs.forEach((s, i) => s.classList.toggle('on', i === at));
       const c = g.centre(0, ORIGIN);
-      finger.update(t, [[0, OFF], [0.13, c], [0.26, c], [0.41, [285, 360]], [0.44, [285, 360]], [0.54, [80, 360]], [0.66, mid], [0.76, mid], [0.9, OFF]], [0.15, 0.2, 0.7], 0.8, [0.43, 0.54]);
+      finger.update(t, [[0, OFF], [0.13, c], [0.27, c], [0.4, OFF]], [0.15, 0.2], 0.27);
     },
   };
 }
@@ -475,8 +458,8 @@ export function trash(): Scene {
   return {
     el,
     ...PHONE,
-    seconds: 7,
-    rest: 0.5,
+    cues: [0.3, 0.52],
+    end: 0.84,
     update(t) {
       const fill = seg(t, 0.06, 0.48);
       setText(big, `${Math.round(214 * easeOut(fill))} MB`);
@@ -489,7 +472,7 @@ export function trash(): Scene {
         f.style.opacity = String(seg(u, 0, 0.15) * (1 - seg(u, 0.9, 1)));
       });
       bin.style.transform = `scale(${1 + 0.08 * Math.max(0, Math.sin(fill * 34)) * (fill < 1 ? 1 : 0)})`;
-      const back = easeOut(seg(t, 0.7, 0.8)) * (1 - seg(t, 0.97, 1));
+      const back = easeOut(seg(t, 0.7, 0.82));
       r.el.style.transform = `translateX(${-100 * (1 - back)}%)`;
       g.mark('kept', 'ring', 'ring');
       r.set('35 of 35', '205 MB freed', false, 'Keep 1 of 3', 'Sun 8 Feb 2026 · 11:14');
@@ -545,8 +528,8 @@ export function desktop(): Scene {
     w: 960,
     h: 738,
     bare: true,
-    seconds: 7.5,
-    rest: 0.58,
+    cues: [0.44],
+    end: 0.78,
     resize(w, hh) {
       scene.w = w;
       scene.h = hh;
@@ -602,7 +585,7 @@ export function desktop(): Scene {
       button.classList.toggle('down', down(CLICK));
       // The mouse on the desk makes the pointer's journey in small.
       const to = target(t);
-      const [x, y] = along(t, [[0.04, start], [0.17, to], [0.88, to], [0.98, start]]);
+      const [x, y] = along(t, [[0.04, start], [0.17, to]]);
       pointer.style.transform = `translate(${x}px, ${y}px) scale(${down(CLICK) ? 0.88 : 1})`;
       mouse.style.transform = `translate(${(x - start[0]) * 0.05}px, ${(y - start[1]) * 0.05}px)`;
     },
@@ -632,8 +615,9 @@ export function invite(): Scene {
     w: 0,
     h: 0,
     fill: true,
-    seconds: 12,
-    rest: 0.5,
+    // The second line is only heard: without sound, the first has it all.
+    cues: [0.6],
+    end: 1,
     resize(w, hh) {
       box = { w, h: hh };
     },
@@ -644,11 +628,10 @@ export function invite(): Scene {
         el.hidden = i < 0;
         if (i < 0) continue;
         const [, cx, cy, share, tilt] = set[i]!;
-        const u = easeOut(seg(t, 0.06 + i * 0.012, 0.13 + i * 0.012));
-        const bob = Math.sin(t * Math.PI * 8 + i * 1.7) * 5;
+        const u = easeOut(seg(t, 0.15 + i * 0.15, 0.55 + i * 0.15));
         el.style.height = `${share * box.h}px`;
         const x = box.w * (0.5 + (cx - 0.5) * u);
-        const y = box.h * (0.6 + (cy - 0.6) * u) + bob * u;
+        const y = box.h * (0.6 + (cy - 0.6) * u);
         el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${tilt * u}deg) scale(${0.4 + 0.6 * u})`;
         el.style.opacity = String(seg(u, 0, 0.4));
       }

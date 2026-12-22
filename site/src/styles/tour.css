@@ -74,6 +74,7 @@ html.touring::-webkit-scrollbar {
   height: 36px;
 }
 .dots {
+  margin-left: auto;
   display: flex;
   gap: 6px;
 }
@@ -92,6 +93,77 @@ html.touring::-webkit-scrollbar {
 .dots i.on {
   width: 22px;
   background: var(--edge);
+}
+
+/* Asleep until it is woken */
+.wake {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 0 24px 18px;
+  animation: rise 0.6s 0.5s var(--out) backwards;
+  transition: opacity 0.25s;
+}
+.wake.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+.wake .text {
+  min-height: 40px;
+  font-size: 14px;
+}
+.zzz {
+  position: absolute;
+  top: -6%;
+  left: 88%;
+  color: var(--paper);
+  font-size: 22px;
+  font-weight: 500;
+  pointer-events: none;
+}
+.zzz i {
+  position: absolute;
+  font-style: normal;
+  opacity: 0;
+  animation: doze 3.6s infinite;
+}
+.zzz i:nth-child(2) {
+  animation-delay: 1.2s;
+}
+.zzz i:nth-child(3) {
+  animation-delay: 2.4s;
+}
+@keyframes doze {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.6);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(26px, -46px) scale(1.25) rotate(12deg);
+  }
+}
+.sound {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 -10px 0 8px;
+  border-radius: 12px;
+  color: var(--paper);
+}
+.sound:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.stage.asleep .sound {
+  visibility: hidden;
 }
 
 /* The device: a contact sheet, then a phone, then a window. */
@@ -193,7 +265,13 @@ html.touring::-webkit-scrollbar {
 .bubble .unsaid {
   color: transparent;
 }
-.bubble svg {
+.bubble .lines svg {
+  display: inline-block;
+  width: 1.12em;
+  height: 1.12em;
+  vertical-align: -0.17em;
+}
+.bubble > svg {
   position: absolute;
   top: calc(100% - 1px);
   left: calc(var(--tail) - 11px);
@@ -202,7 +280,7 @@ html.touring::-webkit-scrollbar {
 .bubble.beside {
   transform-origin: -14px 70%;
 }
-.bubble.beside svg {
+.bubble.beside > svg {
   top: auto;
   bottom: 28%;
   left: -17px;
@@ -272,7 +350,7 @@ html.touring::-webkit-scrollbar {
 }
 /* A heartbeat: two beats and a rest, each sending a ring outwards that thins
    as it grows. The beat uses `scale` and the pointer `transform`, so they add. */
-.stage.finale .controls .next {
+:is(.stage.finale .controls .next, .wake .call) {
   position: relative;
   width: min(100%, 340px);
   max-width: none;
@@ -287,18 +365,18 @@ html.touring::-webkit-scrollbar {
     background-color 0.18s,
     transform 0.6s linear(0, 0.9 12%, 1.65 24%, 1.9 34%, 1.7 44%, 1.1 58%, 0.82 68%, 0.8 74%, 0.95 88%, 1);
 }
-.stage.finale .controls .next:hover {
+:is(.stage.finale .controls .next, .wake .call):hover {
   background: #f0b04e;
   transform: scale(1.08);
   transition:
     background-color 0.18s,
     transform 0.28s var(--out);
 }
-.stage.finale .controls .next:active {
+:is(.stage.finale .controls .next, .wake .call):active {
   transform: scale(1.02);
 }
-.stage.finale .controls .next::before,
-.stage.finale .controls .next::after {
+:is(.stage.finale .controls .next, .wake .call)::before,
+:is(.stage.finale .controls .next, .wake .call)::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -308,7 +386,7 @@ html.touring::-webkit-scrollbar {
   pointer-events: none;
   animation: ring 1.7s 1.08s infinite;
 }
-.stage.finale .controls .next::after {
+:is(.stage.finale .controls .next, .wake .call)::after {
   animation-name: ring-late;
 }
 @keyframes beat {
@@ -368,9 +446,9 @@ html.touring::-webkit-scrollbar {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .stage.finale .controls .next,
-  .stage.finale .controls .next::before,
-  .stage.finale .controls .next::after {
+  :is(.stage.finale .controls .next, .wake .call),
+  :is(.stage.finale .controls .next, .wake .call)::before,
+  :is(.stage.finale .controls .next, .wake .call)::after {
     animation: none;
   }
 }
@@ -566,23 +644,6 @@ html.touring::-webkit-scrollbar {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-.slide.kept {
-  outline: 3px solid #fff;
-  outline-offset: -3px;
-}
-.slide .badge,
-.slide.kept .tap {
-  display: none;
-}
-.slide.kept .badge {
-  display: grid;
-}
-.slide .badge.on {
-  top: 12px;
-  right: 12px;
-  background: #fff;
-  color: #000;
 }
 .slide .tap {
   position: absolute;

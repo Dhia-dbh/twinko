@@ -50,6 +50,7 @@ As a reference, the website demo, which runs on the processor alone, takes about
    - **Keep one:** tap a photo to keep it and move on.
    - **Keep several:** tap to keep or un-keep, then **Keep 2 of 5** (**Keep all 5** once every photo is picked).
    - **Double-tap** a photo for full screen (swipe on phones, arrows on desktop). There, tap the photo to keep or drop it: kept photos get a white outline and a check, the others say **Tap to keep**. The bar below shows the time, the folder it came from (Camera, WhatsApp, Screenshots…), the place and the size, next to the same **Keep** button. Double-tap zooms in on that spot, and again zooms back out. The thumbnail strip follows the photo on screen; tapping a thumbnail jumps straight there.
+   - **Rotate** (the icon at the top right of full screen) turns the photo a quarter to the left. It is saved when you leave full screen or move on, without recompressing: only the photo's orientation tag changes, so its quality, date and place stay. JPEG photos only, on Android 11 or later and on PC.
    - **Delete all** marks the whole group; in **Keep one**, the main button keeps them all.
 4. **Trash together:** each choice only marks photos, and progress is saved after every group. Everything marked goes to the system trash (Android trash, Linux trash, Windows Recycle Bin) in one go when the review is finished or you choose **Continue later**, so Android asks once rather than once per group.
    - **Undo** takes back the last group (restoring it from the trash if it already went).
@@ -104,6 +105,8 @@ npm run preview   # serve dist/ with the security headers of vercel.json
 
 `python3 scripts/make-samples.py` rebuilds the sample photos.
 
+Ko's voice is one recorded clip per line, in `src/assets/voice`. After changing a line in `index.html`, run `scripts/make-voice.py` (its header says how): it records just that line, in the same voice; the build stops if a line has no clip.
+
 `python3 brand/logo/build_icons.py`, from the repo root, redraws the app icon for Android and Windows.
 
 ## Desktop keys
@@ -113,6 +116,7 @@ npm run preview   # serve dist/ with the security headers of vercel.json
 | `←` `→` `↑` `↓` | move the highlight between photos (in full screen: previous, next) |
 | `Space` | keep or un-keep the highlighted photo (Keep one: keep it and move on) |
 | `F` | full screen for the highlighted photo, and back |
+| `R` | in full screen: rotate the photo left |
 | `Shift` | switch between Keep one and Keep several |
 | `1`–`9` / `Shift`+`1`–`9` | toggle / un-keep photo |
 | `Enter` | next group (keep several; in full screen also keep one, and full screen stays open) |
@@ -135,4 +139,4 @@ tools/            model preparation and evaluation
 site/             website, with the demo that runs in the browser
 ```
 
-The people in the website's sample photos are not real: they were generated with FLUX.1 and come from the FLUX-Reason-6M dataset (Apache-2.0, ids in `site/scripts/people`). Its landscapes and the demo photos in the screenshots are Unsplash images shipped with Pop!_OS, with made-up times and places. Place names: [GeoNames](https://www.geonames.org/) (CC BY 4.0), built with `app/tool/make_places.py`.
+Ko's voice on the website is made with [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0), its Windows icon comes from [Simple Icons](https://simpleicons.org) (CC0), and Tux, the Linux penguin, is by Larry Ewing (lewing@isc.tamu.edu) and The GIMP. The people in the website's sample photos are not real: they were generated with FLUX.1 and come from the FLUX-Reason-6M dataset (Apache-2.0, ids in `site/scripts/people`). Its landscapes and the demo photos in the screenshots are Unsplash images shipped with Pop!_OS, with made-up times and places. Place names: [GeoNames](https://www.geonames.org/) (CC BY 4.0), built with `app/tool/make_places.py`.

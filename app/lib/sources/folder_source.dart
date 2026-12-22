@@ -6,6 +6,7 @@ import 'package:exif/exif.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../core/orientation.dart';
 import '../core/photo.dart';
 import 'photo_source.dart';
 
@@ -138,6 +139,64 @@ class FolderSource extends PhotoSource {
   @override
   ImageProvider image(Photo photo, {required int size}) =>
       ResizeImage(FileImage(File(photo.path!)), width: size, height: size, policy: ResizeImagePolicy.fit);
+
+  @override
+  bool get canEdit => true;
+
+  @override
+  bool canRotate(Photo photo) => isJpeg(photo.name);
+
+  @override
+  Future<Set<String>> rotate(Map<Photo, int> turns) async {
+    final saved = <String>{};
+    for (final MapEntry(key: photo, value: n) in turns.entries) {
+      try {
+        if (await _turn(File(photo.path!), n)) saved.add(photo.id);
+      } catch (_) {
+        // Read-only or gone: reported as not saved.
+      }
+    }
+    return saved;
+  }
+
+  static Future<bool> _turn(File file, int turns) async {
+    final reader = await file.open();
+    final ByteEdit? edit;
+    try {
+      edit = turnLeft(await reader.read(orientationHead), turns);
+    } finally {
+      await reader.close();
+    }
+    if (edit == null) return false;
+    if (edit.insert.length == edit.remove) {
+      // "append" is the mode that writes without emptying the file first.
+      final f = await file.open(mode: FileMode.append);
+      try {
+        await f.setPosition(edit.offset);
+        await f.writeFrom(edit.insert);
+        await f.flush();
+      } finally {
+        await f.close();
+      }
+      return true;
+    }
+    // The file grows: write it whole beside the old one, then swap, so a
+    // crash never leaves half a photo.
+    final all = await file.readAsBytes();
+    final next = File('${file.path}.twinko-part');
+    try {
+      await next.writeAsBytes([
+        ...Uint8List.sublistView(all, 0, edit.offset),
+        ...edit.insert,
+        ...Uint8List.sublistView(all, edit.offset + edit.remove),
+      ], flush: true);
+      await next.rename(file.path);
+    } catch (_) {
+      if (await next.exists()) await next.delete();
+      rethrow;
+    }
+    return true;
+  }
 
   @override
   Future<Set<String>> delete(List<Photo> photos) async {

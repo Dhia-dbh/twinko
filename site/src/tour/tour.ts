@@ -1,10 +1,13 @@
 /// The tour is the page: Ko on a stage, one step per scroll. The next step
 /// only exists once the current one is on screen, so it cannot be skipped,
 /// and each step is a few short lines, so nobody needs to. It opens on Ko
-/// alone, mid-screen, which says hello; once it has moved to its corner the
+/// asleep mid-screen. The tap that wakes it also lets the page make sound, so its
+/// voice is heard from the first word. It says hello; once it has moved to its corner the
 /// photos come one by one.
 import { h } from '../dom';
+import { icon, type IconName } from '../icons';
 import { ease, hop, Ko, reducedMotion, seg } from '../ko';
+import { Voice } from '../voice';
 import { compare, desktop, invite, keepOne, scan, sheet, trash, type Scene } from './scenes';
 
 interface Rect {
@@ -28,15 +31,32 @@ interface Layout {
 }
 
 const HOP = 0.72;
-const PER_LETTER = 0.017;
 const LINE_PAUSE = 0.22;
-const LOOPS = 3;
-/** Lines that wait for the scene, in seconds: the first step's last one comes
- *  with the circle round the best take. */
-const WAIT: Record<number, number[]> = { 0: [0, 2.7] };
+/** A longer breath, for a step whose scene needs it: the first one marks the
+ *  photos before Ko says which to keep. */
+const BREATH: Record<number, number> = { 0: 0.6 };
 /** The opening: how long Ko's words stay mid-screen, then its way to the corner. */
-const READ = 1.3;
-const GLIDE = 2;
+const READ = 0.55;
+const LEAP = 1.1;
+
+/** Words the bubble draws rather than writes. */
+const DRAWN: Record<string, IconName> = { Windows: 'windows', Linux: 'linux' };
+const DRAWN_WORD = new RegExp(`(${Object.keys(DRAWN).join('|')})`);
+
+/** `text` as it shows in the bubble. */
+function written(text: string): Node[] {
+  return text.split(DRAWN_WORD).filter(Boolean).map((t) => (DRAWN[t] ? icon(DRAWN[t]) : document.createTextNode(t)));
+}
+
+/** `n` letters into `line`; a drawn word comes all at once. */
+function upTo(line: string, n: number): number {
+  let at = 0;
+  for (const t of line.split(DRAWN_WORD)) {
+    if (DRAWN[t] && n > at && n < at + t.length) return at + t.length;
+    at += t.length;
+  }
+  return Math.max(0, n);
+}
 
 export class Tour {
   private readonly root = document.querySelector<HTMLElement>('.tour')!;
@@ -55,11 +75,20 @@ export class Tour {
   private readonly ko = new Ko();
   /** What Ko says at each step, line by line. */
   private readonly texts: string[][];
+  /** What it adds aloud, without writing it. */
+  private readonly asides: string[][];
   private readonly scenes: Scene[] = [sheet(), scan(), keepOne(), compare(), trash(), desktop(), invite()];
   private layouts: Layout[] = [];
   private centre!: Layout;
-  private opening: 'centre' | 'moving' | null = null;
+  private opening: 'asleep' | 'centre' | 'moving' | null = null;
   private readonly born = performance.now() / 1000;
+  private wokeAt = 0;
+  private waking = false;
+  private readonly voice = new Voice();
+  private readonly sound = this.stage.querySelector<HTMLButtonElement>('.sound')!;
+  private wakeUp: HTMLElement | null = null;
+  /** When each line on show starts, how long it takes, and whether it is due. */
+  private plan: { line: string; at: number; for: number; due: boolean; shown: boolean }[] = [];
 
   private step = 0;
   private reached = 0;
@@ -69,18 +98,21 @@ export class Tour {
   private to: Pose = this.pose;
   private hopAt = -9;
   private hopFor = HOP;
-  private hops = 1;
   private hopHigh = 0;
   private shown = -1;
   private landed = true;
   private sayAt = 0;
+  /** A tap on the bubble shows all of its words at once. */
+  private skipped = false;
   private sceneAt = 0;
   private frame = 0;
   private pointer: { x: number; y: number; at: number } | null = null;
   private wheel = { last: 0, fired: 0, size: 0, armed: true };
 
   constructor() {
-    this.texts = this.stops.map((s) => [...s.querySelectorAll('span')].map((l) => l.textContent!));
+    const lines = (which: string) => this.stops.map((s) => [...s.querySelectorAll(which)].map((l) => l.textContent!));
+    this.texts = lines('span:not([hidden])');
+    this.asides = lines('span[hidden]');
     for (const s of this.scenes) {
       s.el.classList.add('scene');
       this.device.append(s.el);
@@ -96,7 +128,7 @@ export class Tour {
     this.gate();
     document.documentElement.classList.add('touring');
 
-    if (!past) this.opening = 'centre';
+    if (!past) this.sleep();
     this.layout();
     this.show(this.at(), true);
     addEventListener('resize', () => this.layout());
@@ -109,12 +141,19 @@ export class Tour {
     });
     this.next.onclick = () => this.go(this.step + 1);
     this.back.onclick = () => this.go(this.step - 1);
-    this.bubble.onclick = () => (this.sayAt = -99);
+    this.bubble.onclick = () => {
+      this.skipped = true;
+      this.voice.hush();
+    };
+    this.sound.onclick = () => this.setSound(!this.voice.on);
+    this.labelSound();
+    document.addEventListener('visibilitychange', () => document.hidden && this.voice.hush());
     this.body.onclick = () => {
+      if (this.opening === 'asleep') return void this.wake(true);
       this.ko.poke();
       if (this.now > this.hopAt + this.hopFor) this.travel(this.pose, 0.5);
     };
-    this.device.onclick = () => (this.sceneAt = this.now);
+    this.device.onclick = () => this.landed && !this.opening && this.again();
     new IntersectionObserver(([e]) => {
       cancelAnimationFrame(this.frame);
       if (e!.isIntersecting) this.frame = requestAnimationFrame(this.tick);
@@ -134,6 +173,63 @@ export class Tour {
     return Math.min(this.stops.length, Math.max(0, Math.round(scrollY / this.height)));
   }
 
+  // --- Waking -------------------------------------------------------------
+
+  /** Ko sleeps until it is woken, with its voice or without. */
+  private sleep() {
+    this.opening = 'asleep';
+    this.voice.load();
+    this.body.append(h('div.zzz', { 'aria-hidden': 'true' }, h('i', null, 'z'), h('i', null, 'z'), h('i', null, 'z')));
+    this.wakeUp = h(
+      'div.wake.on-film',
+      null,
+      h('button.btn.call', { type: 'button', onclick: () => this.wake(true) }, icon('soundOn', 26), 'Wake Ko up'),
+      h('button.btn.text', { type: 'button', onclick: () => this.wake(false) }, 'Continue without sound'),
+    );
+    this.stage.append(this.wakeUp);
+  }
+
+  private async wake(sound: boolean) {
+    if (this.opening !== 'asleep' || this.waking) return;
+    this.waking = true;
+    this.wakeUp!.classList.add('gone');
+    // Never kept waiting for a slow line: it can start to speak later on.
+    if (sound) await Promise.race([this.voice.wake(this.texts[0]!).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
+    this.opening = 'centre';
+    this.wokeAt = this.now;
+    this.ko.poke();
+    this.body.querySelector('.zzz')?.remove();
+    this.write(0);
+    this.arrange();
+    this.labelSound();
+    setTimeout(() => this.wakeUp?.remove(), 400);
+  }
+
+  private async setSound(on: boolean) {
+    if (on) await this.voice.wake(this.script()).catch(() => {});
+    else this.voice.off();
+    this.labelSound();
+    // Turned on, it says the step again.
+    if (this.voice.on && this.landed && this.opening !== 'moving') {
+      this.write(this.step);
+      this.again();
+    }
+  }
+
+  /** Says the step from its first word, with its scene from the start. */
+  private again() {
+    this.voice.hush();
+    this.write(this.step);
+    this.sceneAt = this.now;
+    this.sayAt = this.now + 0.3;
+  }
+
+  private labelSound() {
+    const on = this.voice.on;
+    this.sound.replaceChildren(icon(on ? 'soundOn' : 'soundOff', 24));
+    this.sound.setAttribute('aria-label', on ? 'Turn Ko’s voice off' : 'Turn Ko’s voice on');
+  }
+
   // --- Moving -------------------------------------------------------------
 
   /** Shows the stops up to one past the furthest reached. */
@@ -145,6 +241,11 @@ export class Tour {
   go(to: number) {
     if (to < 0 || to > this.stops.length) return;
     if (to > this.reached + 1) return;
+    if (this.opening === 'asleep') {
+      // Scrolling cannot wake it: point at what does.
+      if (to > 0) this.wakeUp?.animate([{ scale: 1 }, { scale: 1.07 }, { scale: 1 }], { duration: 320, easing: 'ease-in-out' });
+      return;
+    }
     if (this.opening && to > 0) return this.leaveCentre();
     if (this.stops[to]?.hidden || to === this.stops.length) {
       this.reached = Math.max(this.reached, to - 1);
@@ -160,7 +261,10 @@ export class Tour {
     const end = this.stops.length * this.height;
     document.documentElement.classList.toggle('touring', scrollY < end - 2);
     if (at !== this.step && at < this.stops.length) this.show(at);
-    if (at === this.stops.length) sessionStorage.setItem('toured', '1');
+    if (at === this.stops.length) {
+      sessionStorage.setItem('toured', '1');
+      this.voice.hush();
+    }
     this.settle();
   }
 
@@ -217,9 +321,10 @@ export class Tour {
   private key(e: KeyboardEvent) {
     if (scrollY >= this.stops.length * this.height - 2 || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return;
-    const by = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1, End: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];
+    const by = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, Enter: this.opening === 'asleep' ? 1 : 0, ' ': e.shiftKey ? -1 : 1, End: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];
     if (!by) return;
     e.preventDefault();
+    if (this.opening === 'asleep') return void this.wake(true);
     this.go(this.step + by);
   }
 
@@ -344,7 +449,7 @@ export class Tour {
 
   /** The step's layout, or the opening one. */
   private get current() {
-    return this.opening === 'centre' ? this.centre : this.layouts[this.step]!;
+    return this.opening === 'asleep' || this.opening === 'centre' ? this.centre : this.layouts[this.step]!;
   }
 
   /** The bubble's size for `text`, at most `w` wide. */
@@ -352,7 +457,7 @@ export class Tour {
     const ghost = this.bubble.cloneNode(false) as HTMLElement;
     ghost.classList.add('ghost');
     Object.assign(ghost.style, { width: 'max-content', maxWidth: `${w}px`, left: '0' });
-    ghost.append(h('div.lines', null, ...text.map((l) => h('p', null, l))));
+    ghost.append(h('div.lines', null, ...text.map((l) => h('p', null, ...written(l)))));
     this.stage.append(ghost);
     const size = { w: Math.ceil(parseFloat(getComputedStyle(ghost).width)) + 1, h: ghost.offsetHeight };
     ghost.remove();
@@ -371,6 +476,7 @@ export class Tour {
     });
     this.device.classList.toggle('framed', !this.scenes[this.step]!.fill && !this.scenes[this.step]!.bare);
     this.stage.classList.toggle('alone', this.opening != null);
+    this.stage.classList.toggle('asleep', this.opening === 'asleep');
     this.stage.classList.toggle('finale', this.step === this.stops.length - 1);
     this.scenes.forEach((s, i) => s.el.classList.toggle('on', i === this.step));
     Object.assign(this.bubble.style, {
@@ -382,22 +488,22 @@ export class Tour {
     this.bubble.style.setProperty('--tail', `${l.ko.x - l.bubble.x}px`);
   }
 
-  private travel(to: Pose, height: number, seconds = HOP, hops = 1) {
+  private travel(to: Pose, height: number, seconds = HOP) {
     this.from = this.pose;
     this.to = to;
     this.hopHigh = height;
     this.hopFor = seconds;
-    this.hops = hops;
     this.hopAt = reducedMotion.matches ? -9 : this.now;
   }
 
-  /** The opening's second half: Ko hops down to its corner, then the photos show. */
+  /** The opening's second half: Ko leaps down to its corner, then the photos show. */
   private leaveCentre() {
     if (this.opening !== 'centre') return;
     this.opening = 'moving';
+    this.voice.hush();
     this.bubble.classList.remove('up');
     this.landed = false;
-    this.travel(this.layouts[0]!.ko, 0.55, GLIDE, 3);
+    this.travel(this.layouts[0]!.ko, 1.7, LEAP);
   }
 
   private show(step: number, first = false) {
@@ -413,10 +519,14 @@ export class Tour {
     else this.travel(to, 0.6 + (Math.abs(to.x - this.pose.x) / this.stage.clientWidth) * 1.3);
 
     this.landed = false;
+    this.voice.hush();
     this.write(step);
-    this.live.textContent = first ? '' : this.texts[step]!.join(' ');
+    // Not read out twice, by Ko and by a screen reader.
+    this.live.textContent = first || this.voice.on ? '' : this.texts[step]!.join(' ');
     this.bubble.classList.remove('up');
-    this.sceneAt = this.now + (first ? 0.3 : 0.45);
+    this.sceneAt = this.now + 0.3;
+    // When Ko will have landed.
+    this.sayAt = this.now + HOP + 0.12;
 
     const last = step === this.stops.length - 1;
     this.back.disabled = step === 0;
@@ -429,33 +539,61 @@ export class Tour {
   /** Sets out a step's lines, all still unsaid. */
   private write(step: number) {
     this.shown = -1;
-    this.lines.replaceChildren(...this.script(step).map((l) => h('p', null, h('span'), h('span.unsaid', null, l))));
+    this.skipped = false;
+    let at = 0;
+    const shown = this.script(step);
+    this.plan = [...shown, ...(this.voice.on ? this.asides[step]! : [])].map((line, i) => {
+      const l = { line, at, for: this.voice.seconds(line), due: true, shown: i < shown.length };
+      at += l.for + (BREATH[step] ?? LINE_PAUSE);
+      return l;
+    });
+    this.lines.replaceChildren(...shown.map((l) => h('p', null, h('span'), h('span.unsaid', null, ...written(l)))));
   }
 
   /** Says the lines up to `t` seconds in; returns whether Ko is still talking. */
   private speak(t: number): boolean {
-    let from = 0;
     let n = 0;
     let talking = false;
-    const script = this.script();
-    script.forEach((l, i) => {
-      if (!this.opening) from = Math.max(from, WAIT[this.step]?.[i] ?? 0);
-      const some = Math.min(l.length, Math.max(0, Math.floor((t - from) / PER_LETTER)));
-      if (some > 0 && some < l.length) talking = true;
-      n += some;
-      from += l.length * PER_LETTER + LINE_PAUSE;
-    });
+    for (const l of this.plan) {
+      const into = t - l.at;
+      // Letters keep a little ahead of the voice, as eyes do of ears.
+      const pace = (l.for * 0.88) / l.line.length;
+      if (l.shown) n += reducedMotion.matches && t > 0 ? l.line.length : Math.min(l.line.length, Math.max(0, Math.floor(into / pace)));
+      if (into > 0 && into < l.for) talking = true;
+      if (into > 0 && l.due) {
+        l.due = false;
+        if (into < 0.4) this.voice.say(l.line);
+      }
+    }
     if (n !== this.shown) {
       this.shown = n;
       let left = n;
-      script.forEach((l, i) => {
+      this.plan.forEach(({ line, shown }, i) => {
+        if (!shown) return;
         const [said, unsaid] = this.lines.children[i]!.children;
-        said!.textContent = l.slice(0, Math.max(0, left));
-        unsaid!.textContent = l.slice(Math.max(0, left));
-        left -= l.length;
+        const to = upTo(line, left);
+        said!.replaceChildren(...written(line.slice(0, to)));
+        unsaid!.replaceChildren(...written(line.slice(to)));
+        left -= line.length;
       });
     }
     return talking;
+  }
+
+  /** Where the scene is: at each cue as its line begins, and done with the last word. */
+  private played(now: number): number {
+    const { cues, end } = this.scenes[this.step]!;
+    const last = this.plan.at(-1)!;
+    const keys: [number, number][] = [
+      [this.sceneAt, 0],
+      ...this.plan.slice(1).map((l, i): [number, number] => [this.sayAt + l.at, cues[i] ?? end]),
+      [this.sayAt + last.at + last.for, end],
+    ];
+    const i = keys.findIndex(([at]) => now < at);
+    if (i < 0) return end;
+    if (i === 0) return 0;
+    const [[from, a], [to, b]] = [keys[i - 1]!, keys[i]!];
+    return a + (b - a) * seg(now, from, to);
   }
 
   private start(at: number) {
@@ -470,13 +608,12 @@ export class Tour {
 
     // Ko, on its feet or in the air.
     const u = seg(now, this.hopAt, this.hopAt + this.hopFor);
-    const nth = Math.min(this.hops - 1, Math.floor(u * this.hops));
-    const jump = hop(u >= 1 ? 1 : u * this.hops - nth, this.size * 0.55 * this.hopHigh);
-    const way = u >= 1 ? 1 : (nth + jump.along) / this.hops;
+    const jump = hop(u, this.size * 0.55 * this.hopHigh);
+    const way = jump.along;
     const { from, to } = this;
     this.pose = { x: from.x + (to.x - from.x) * way, y: from.y + (to.y - from.y) * way, k: from.k + (to.k - from.k) * ease(way) };
     // It pops up, a little too big, then settles.
-    const u0 = this.opening === 'centre' && !reducedMotion.matches ? seg(now, this.born + 0.15, this.born + 0.7) : 1;
+    const u0 = (this.opening === 'asleep' || this.opening === 'centre') && !reducedMotion.matches ? seg(now, this.born + 0.15, this.born + 0.7) : 1;
     const pop = 1 + 2.4 * (u0 - 1) ** 3 + 1.4 * (u0 - 1) ** 2;
     const { x, y } = this.pose;
     const k = this.pose.k * pop;
@@ -492,20 +629,22 @@ export class Tour {
       this.landed = true;
       this.write(0);
       this.sayAt = now + 0.15;
-      this.sceneAt = now + 0.35;
+      this.sceneAt = now;
       this.arrange();
       this.bubble.classList.add('up');
     }
     // Then it speaks.
     if (!this.landed && !this.opening && u >= 1) this.start(now);
-    if (!this.landed && this.opening === 'centre' && now > this.born + 0.75) this.start(now);
-    const said = this.landed || this.opening === 'moving' ? (reducedMotion.matches ? 99 : now - this.sayAt) : 0;
+    if (!this.landed && this.opening === 'centre' && now > this.wokeAt + 0.5) this.start(now);
+    const said = this.skipped ? Infinity : this.landed || this.opening === 'moving' ? now - this.sayAt : 0;
     const talking = this.speak(said);
-    if (this.opening === 'centre' && this.landed && now - this.sayAt > this.script()[0]!.length * PER_LETTER + READ) this.leaveCentre();
+    if (this.opening === 'centre' && this.landed && said > this.plan[0]!.for + READ) this.leaveCentre();
     this.ko.talking = talking;
-    const cheerful = this.step === 0 || this.step >= 5;
-    this.ko.mood = !talking && cheerful ? 'happy' : u > 0 && u < 1 ? 'surprised' : 'calm';
-    if (talking) this.ko.look = { x: 0, y: 0.25 };
+    if (this.opening === 'asleep') this.ko.mood = 'asleep';
+    else this.ko.mood = u > 0 && u < 1 ? 'surprised' : talking ? 'calm' : 'happy';
+    // Sending the visitor to the button, it looks at it.
+    if (talking) this.ko.look = { x: 0, y: said > (this.plan.find((l) => !l.shown)?.at ?? Infinity) ? 1 : 0.25 };
+    else if (this.opening === 'asleep') this.ko.look = { x: 0, y: 0.25 };
     else if (this.pointer && now - this.pointer.at < 2.5) this.ko.lookAt(this.pointer.x, this.pointer.y);
     else {
       const d = this.layouts[this.step]!.device;
@@ -514,11 +653,8 @@ export class Tour {
     }
     this.ko.draw(now);
 
-    // And the device plays: a few loops, then it holds still.
+    // And the device plays along, then holds still.
     const s = this.scenes[this.step]!;
-    if (this.opening) return s.update(0);
-    const played = Math.max(0, (now - this.sceneAt) / s.seconds);
-    const t = reducedMotion.matches ? s.rest : s.once ? Math.min(1, played) : played < LOOPS - 1 + s.rest ? played % 1 : s.rest;
-    s.update(t);
+    s.update(this.opening ? 0 : reducedMotion.matches ? s.end : this.played(now));
   };
 }

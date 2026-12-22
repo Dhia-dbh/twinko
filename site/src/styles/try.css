@@ -123,6 +123,18 @@
   border: 1.5px dashed #8a867c;
   border-radius: 12px;
   color: var(--muted-light);
+  font: inherit;
+  background: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.slot .by-touch {
+  display: none;
+}
+.slot:active {
+  background: rgb(0 0 0 / 0.07);
 }
 
 /* Analysing: the sheet is exposed frame by frame. */
@@ -261,11 +273,18 @@
   .hit:hover .shot {
     filter: brightness(1.05);
   }
+  .slot:hover {
+    border-color: var(--ink);
+    background: rgb(0 0 0 / 0.04);
+  }
 }
 @media (hover: none) {
-  .slot,
+  .slot .by-mouse,
   .panel .pill.key {
     display: none;
+  }
+  .slot .by-touch {
+    display: inline;
   }
 }
 

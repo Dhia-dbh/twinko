@@ -140,7 +140,7 @@ export class Demo {
       h(
         'div.choice.own',
         null,
-        h('div.slot', null, icon('library', 40), h('span', null, 'Drop photos here')),
+        h('button.slot', { type: 'button', onclick: () => this.picker.click() }, icon('library', 40), h('span.by-mouse', null, 'Drop photos here, or click to choose'), h('span.by-touch', null, 'Tap to choose photos')),
         h('h3', null, 'Your own photos'),
         h('p', null, `Up to ${MAX_PHOTOS}. A few takes of the same moment work best. They stay on this device.`),
         h('button.btn.fill', { onclick: () => this.picker.click() }, 'Choose photos'),

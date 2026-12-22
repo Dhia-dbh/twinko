@@ -33,6 +33,11 @@ String? folderLabel(String path) {
   return last;
 }
 
+final _jpeg = RegExp(r'\.jpe?g$', caseSensitive: false);
+
+/// Whether [name] is a JPEG's.
+bool isJpeg(String name) => _jpeg.hasMatch(name);
+
 /// Where photos come from and how they are removed.
 abstract class PhotoSource {
   /// Short label for the home screen ("Phone gallery", a folder name, ...).
@@ -68,6 +73,17 @@ abstract class PhotoSource {
 
   /// For display, decoded at roughly [size] px on the long edge.
   ImageProvider image(Photo photo, {required int size});
+
+  /// Whether this source can change photos at all, so edit buttons show.
+  bool get canEdit => false;
+
+  /// Whether [photo] can be turned and saved: JPEGs, where the platform lets
+  /// us write.
+  bool canRotate(Photo photo) => false;
+
+  /// Turns each photo by its number of quarter turns to the left and saves
+  /// it, without recompressing.  Returns the ids saved.
+  Future<Set<String>> rotate(Map<Photo, int> turns) async => {};
 
   /// Removes [photos] (to the system trash where one exists).  Returns the ids
   /// that are actually gone.

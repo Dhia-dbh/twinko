@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +11,7 @@ import 'package:twinko/engine/scan_job.dart';
 import 'package:twinko/engine/scanner.dart';
 import 'package:twinko/engine/session_store.dart';
 import 'package:twinko/sources/photo_source.dart';
+import 'package:twinko/ui/brand.dart';
 import 'package:twinko/ui/format.dart';
 import 'package:twinko/ui/photo_viewer.dart';
 import 'package:twinko/ui/review_screen.dart';
@@ -544,6 +545,117 @@ void main() {
     expect(find.text('Keep 1 of 3'), findsOneWidget);
   });
 
+  group('rotate', () {
+    Photo p(String name) => Photo(id: name, name: name, bytes: 100, modified: DateTime(2026), width: 20, height: 10);
+    ViewerResult? result;
+
+    Future<void> open(WidgetTester tester, PhotoSource source) async {
+      final group = PhotoGroup([p('a.jpg'), p('b.png'), p('c.jpg')], GroupReason.burst);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (c) => TextButton(
+              onPressed: () async => result = await Navigator.of(c).push<ViewerResult>(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      PhotoViewer(group: group, source: source, initial: 0, keepOne: false, kept: const {'a.jpg'}),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    final button = find.byTooltip('Rotate left (R)');
+
+    testWidgets('each press turns the photo a quarter to the left', (tester) async {
+      await open(tester, _TurningSource());
+      RotatedBox big() => tester.widget(find.descendant(of: find.byType(PageView), matching: find.byType(RotatedBox)));
+      expect(big().quarterTurns, 0);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(big().quarterTurns, -1);
+      expect(find.textContaining('10×20'), findsOneWidget);
+      expect(find.text('Keep 1 of 3'), findsOneWidget); // the choice is untouched
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+      await tester.pumpAndSettle();
+      expect(big().quarterTurns, -2);
+      expect(find.textContaining('20×10'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(result!.turns, {'a.jpg': 2});
+    });
+
+    testWidgets('four presses leave nothing to save; a PNG says why not', (tester) async {
+      await open(tester, _TurningSource());
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(button);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pump();
+      expect(find.text('Only JPEG photos can be rotated for now.'), findsOneWidget);
+      await tester.tap(find.text('Keep 1 of 3'));
+      await tester.pumpAndSettle();
+      expect(result!.next, isTrue);
+      expect(result!.turns, isEmpty);
+    });
+
+    testWidgets('closing full screen saves the turns, and says when it could not', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final dir = Directory.systemTemp.createTempSync('twinko_test');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final photos = [p('a.jpg'), p('b.jpg')];
+      final session = ReviewSession([PhotoGroup(photos, GroupReason.burst)]);
+      final store = SessionStore(dir, 'fake');
+      await tester.runAsync(() => store.start(session));
+      final source = _TurningSource();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: twinkoTheme(Brightness.light),
+          home: ReviewScreen(session: session, source: source, store: store),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> turnOnce() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        // The review is saved to a real file, a few steps at a time.
+        for (var i = 0; i < 20; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await turnOnce();
+      expect(source.saved, {'a.jpg': 1});
+      expect((photos[0].width, photos[0].height), (10, 20));
+      expect((photos[1].width, photos[1].height), (20, 10));
+      expect((await tester.runAsync(store.load))!.groups.first.photos.first.width, 10);
+      source.refuse = true;
+      await turnOnce();
+      expect(find.text('1 rotation not saved.'), findsOneWidget);
+      expect((photos[0].width, photos[0].height), (10, 20));
+    });
+
+    testWidgets('no button where photos cannot be changed', (tester) async {
+      await open(tester, _FakeSource());
+      expect(button, findsNothing);
+    });
+  });
+
   test('times show hours and minutes on a 24- or 12-hour clock', () {
     final t = DateTime(2026, 7, 6, 16, 6, 42);
     expect(formatTime(t), '16:06');
@@ -552,6 +664,25 @@ void main() {
     expect(formatTime(t), '4:06 PM');
     expect(formatTime(DateTime(2026, 1, 1, 0, 5)), '12:05 AM');
   });
+}
+
+/// Turns photos, except those refused.
+class _TurningSource extends _FakeSource {
+  final saved = <String, int>{};
+  var refuse = false;
+
+  @override
+  bool get canEdit => true;
+  @override
+  bool canRotate(Photo photo) => isJpeg(photo.name);
+  @override
+  Future<Set<String>> rotate(Map<Photo, int> turns) async {
+    if (refuse) return {};
+    for (final e in turns.entries) {
+      saved[e.key.id] = e.value;
+    }
+    return {for (final p in turns.keys) p.id};
+  }
 }
 
 /// Records which photos were asked for at full-screen size.

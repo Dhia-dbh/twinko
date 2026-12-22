@@ -9,7 +9,7 @@ enum KoMood { calm, happy, surprised }
 
 /// Ko, the TwinKO mark come to life: the paper tile is its body, the round
 /// eye the one it keeps, the X the twin it knocked out.  It breathes,
-/// blinks, glances where it is told to [look], gets a mouth when [talking],
+/// blinks, glances where it is told to [look], smiles, speaks when [talking],
 /// and wobbles like jelly when tapped.  Under reduced motion it holds still
 /// but for its expressions.
 class Ko extends StatefulWidget {
@@ -167,9 +167,8 @@ class _KoPainter extends CustomPainter {
     final dt = t - blinkAt();
     final shut = still || dt < 0 || dt > 0.16 ? 0.0 : math.sin(dt / 0.16 * math.pi);
 
-    if (mood == KoMood.happy) {
-      _cheeks(canvas, face);
-    }
+    // The icon's face: blushing, and never without a mouth.
+    _cheeks(canvas, face);
     _roundEye(canvas, const Offset(90, 122) + face, shut, look);
     _xEye(canvas, const Offset(166, 122) + face, shut, t);
     _mouth(canvas, const Offset(128, 182) + face, t);
@@ -193,7 +192,7 @@ class _KoPainter extends CustomPainter {
         Paint()
           ..color = Tones.ink
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 13
+          ..strokeWidth = 16
           ..strokeCap = StrokeCap.round,
       );
       return;
@@ -216,7 +215,7 @@ class _KoPainter extends CustomPainter {
     canvas.scale(grow, grow * (1 - shut * 0.7));
     final pen = Paint()
       ..color = Tones.ink
-      ..strokeWidth = 22
+      ..strokeWidth = 24
       ..strokeCap = StrokeCap.round;
     const h = 21.0;
     canvas.drawLine(const Offset(-h, -h), const Offset(h, h), pen);
@@ -235,7 +234,9 @@ class _KoPainter extends CustomPainter {
         ),
         _ink,
       );
-    } else if (mood == KoMood.happy) {
+    } else if (mood == KoMood.surprised) {
+      canvas.drawOval(Rect.fromCenter(center: c, width: 18, height: 22), _ink);
+    } else {
       final smile = Path()
         ..moveTo(c.dx - 20, c.dy - 6)
         ..quadraticBezierTo(c.dx, c.dy + 16, c.dx + 20, c.dy - 6);
@@ -244,11 +245,9 @@ class _KoPainter extends CustomPainter {
         Paint()
           ..color = Tones.ink
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 9
+          ..strokeWidth = 12
           ..strokeCap = StrokeCap.round,
       );
-    } else if (mood == KoMood.surprised) {
-      canvas.drawOval(Rect.fromCenter(center: c, width: 18, height: 22), _ink);
     }
   }
 

@@ -5,6 +5,7 @@ import { details } from '../src/core/exif';
 import { fit } from '../src/core/fit';
 import { frameNumber, formatBytes, groupTime } from '../src/core/format';
 import { groupPhotos, hamming, paramsFor, type Item } from '../src/core/grouper';
+import { tourLines, unvoiced } from '../scripts/tour-lines.ts';
 import { ReviewSession, suggested, type Group, type Photo } from '../src/core/session';
 
 // The cases of app/test/core_test.dart, on the port.
@@ -120,4 +121,10 @@ it('reads the date and place a camera wrote, and none from a stripped copy', asy
   expect(d.lat).toBeCloseTo(37.78);
   expect(d.lon).toBeCloseTo(-25.5);
   expect(await sample('IMG-WA0007.jpg')).toEqual({ takenAt: null, lat: null, lon: null });
+});
+
+it('has a recording for every line Ko says', () => {
+  const root = new URL('..', import.meta.url).pathname;
+  expect(tourLines(readFileSync(`${root}/index.html`, 'utf8')).length).toBeGreaterThan(10);
+  expect(unvoiced(root)).toEqual([]);
 });

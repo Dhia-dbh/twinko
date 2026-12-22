@@ -1,0 +1,66 @@
+{
+ "Hi, I’m Ko!": {
+  "file": "hi-im-ko.mp3",
+  "seconds": 1.11
+ },
+ "I find look-alike photos.": {
+  "file": "i-find-look-alike-photos.mp3",
+  "seconds": 1.55
+ },
+ "You keep the best one.": {
+  "file": "you-keep-the-best-one.mp3",
+  "seconds": 1.23
+ },
+ "Point me at your gallery.": {
+  "file": "point-me-at-your-gallery.mp3",
+  "seconds": 1.2
+ },
+ "I spot look-alikes, even far apart.": {
+  "file": "i-spot-look-alikes-even-far-apart.mp3",
+  "seconds": 2.45
+ },
+ "Nothing is uploaded.": {
+  "file": "nothing-is-uploaded.mp3",
+  "seconds": 1.11
+ },
+ "Tap the one you like to keep.": {
+  "file": "tap-the-one-you-like-to-keep.mp3",
+  "seconds": 1.37
+ },
+ "Can’t choose? Keep several.": {
+  "file": "cant-choose-keep-several.mp3",
+  "seconds": 1.92
+ },
+ "Double-tap for full screen.": {
+  "file": "double-tap-for-full-screen.mp3",
+  "seconds": 1.43
+ },
+ "Nothing is permanently deleted.": {
+  "file": "nothing-is-permanently-deleted.mp3",
+  "seconds": 1.6
+ },
+ "It’s just trashed.": {
+  "file": "its-just-trashed.mp3",
+  "seconds": 1.09
+ },
+ "Undo brings it back.": {
+  "file": "undo-brings-it-back.mp3",
+  "seconds": 1.28
+ },
+ "I work on computers too.": {
+  "file": "i-work-on-computers-too.mp3",
+  "seconds": 1.49
+ },
+ "Windows and Linux.": {
+  "file": "windows-and-linux.mp3",
+  "seconds": 1.37
+ },
+ "Want to see me work on real photos?": {
+  "file": "want-to-see-me-work-on-real-photos.mp3",
+  "seconds": 2.02
+ },
+ "Try it yourself. Click on the button below.": {
+  "file": "try-it-yourself-click-on-the-button-below.mp3",
+  "seconds": 2.24
+ }
+}

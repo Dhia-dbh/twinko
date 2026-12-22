@@ -1,6 +1,6 @@
 /// Ko, the TwinKO mark come to life: a port of app/lib/ui/companion.dart.
 /// It breathes, blinks, looks around, talks, and wobbles when poked.
-export type Mood = 'calm' | 'happy' | 'surprised';
+export type Mood = 'calm' | 'happy' | 'surprised' | 'asleep';
 
 const INK = '#161616';
 const PAPER = '#F4F1EA';
@@ -66,7 +66,8 @@ export class Ko {
     const { g, eyes: look, talking } = this;
     const giggling = t - this.pokedAt < 1.1;
     const mood = giggling ? 'happy' : this.mood;
-    const breath = still ? 0 : sin((t * 2 * PI) / 2.6) * 0.018;
+    const asleep = mood === 'asleep';
+    const breath = still ? 0 : asleep ? sin((t * 2 * PI) / 4.2) * 0.032 : sin((t * 2 * PI) / 2.6) * 0.018;
     const voice = talking && !still ? sin(t * 17) * 0.018 : 0;
     const j = Math.min(1, (t - this.pokedAt) / 0.75);
     const wobble = still || j >= 1 ? 0 : sin(j * PI * 5) * (1 - j) * 0.16;
@@ -96,16 +97,18 @@ export class Ko {
     const dt = t - this.blinkAt;
     const shut = still || dt < 0 || dt > 0.16 ? 0 : sin((dt / 0.16) * PI);
 
-    if (mood === 'happy') {
-      g.fillStyle = 'rgba(226,59,46,.28)';
-      this.oval(66, 168, 17, 9);
-      this.oval(190, 168, 17, 9);
-      g.fillStyle = INK;
-    }
+    // The icon's face: blushing, and never without a mouth.
+    g.fillStyle = 'rgba(226,59,46,.28)';
+    this.oval(66, 168, 17, 9);
+    this.oval(190, 168, 17, 9);
+    g.fillStyle = INK;
 
     // The eye it keeps.
-    if (mood === 'happy') {
-      g.lineWidth = 13;
+    if (asleep) {
+      g.lineWidth = 16;
+      this.curve(66, 120, 90, 146, 114, 120);
+    } else if (mood === 'happy') {
+      g.lineWidth = 16;
       this.curve(68, 130, 90, 100, 112, 130);
     } else {
       const r = mood === 'surprised' ? 31 : 27;
@@ -122,8 +125,8 @@ export class Ko {
     g.translate(166, 122);
     g.rotate(still ? 0 : talking ? sin(t * 9) * 0.12 : sin(t * 0.9) * 0.04);
     const grow = mood === 'surprised' ? 1.12 : 1;
-    g.scale(grow, grow * (1 - shut * 0.7));
-    g.lineWidth = 22;
+    g.scale(grow, asleep ? 0.62 : grow * (1 - shut * 0.7));
+    g.lineWidth = 24;
     g.beginPath();
     g.moveTo(-21, -21);
     g.lineTo(21, 21);
@@ -139,11 +142,14 @@ export class Ko {
       g.beginPath();
       g.roundRect(128 - w / 2, 182 - h / 2, w, h, Math.min(14, h / 2, w / 2));
       g.fill();
-    } else if (mood === 'happy') {
-      g.lineWidth = 9;
-      this.curve(108, 176, 128, 198, 148, 176);
+    } else if (asleep) {
+      const puff = still ? 0 : sin((t * 2 * PI) / 4.2);
+      this.oval(128, 184, 8 + puff * 2.5, 7 + puff * 3);
     } else if (mood === 'surprised') {
       this.oval(128, 182, 9, 11);
+    } else {
+      g.lineWidth = 12;
+      this.curve(108, 176, 128, 198, 148, 176);
     }
   }
 

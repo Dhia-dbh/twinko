@@ -1,11 +1,12 @@
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 
+import '../core/orientation.dart';
 import '../core/photo.dart';
 import '../engine/background.dart';
 import 'photo_source.dart';
@@ -13,7 +14,12 @@ import 'photo_source.dart';
 /// The phone's photo library (Android MediaStore / iOS Photos): every photo,
 /// or one album of it.  Each album keeps its own review.
 class GallerySource extends PhotoSource {
-  GallerySource({this.album});
+  GallerySource({this.album}) {
+    if (Platform.isAndroid) BackgroundWork.androidSdk().then((v) => _sdk = v).ignore();
+  }
+
+  /// Android's version, 0 until known.
+  int _sdk = 0;
 
   /// Null for every photo on the device.
   final Album? album;
@@ -155,6 +161,41 @@ class GallerySource extends PhotoSource {
   @override
   ImageProvider image(Photo photo, {required int size}) =>
       AssetEntityImageProvider(_entity(photo), isOriginal: false, thumbnailSize: ThumbnailSize.square(size));
+
+  static const _channel = MethodChannel('twinko/android');
+
+  @override
+  // Android 10 and older cannot ask to change another app's photo.
+  bool get canEdit => _sdk >= 30;
+
+  @override
+  bool canRotate(Photo photo) => canEdit && isJpeg(photo.name);
+
+  @override
+  Future<Set<String>> rotate(Map<Photo, int> turns) async {
+    // Android 11+ asks once for all of them, or not at all when TwinKO may
+    // manage media.
+    final ids = [for (final p in turns.keys) p.id];
+    if (await _channel.invokeMethod<bool>('askToEdit', {'ids': ids}) != true) return {};
+    final saved = <String>{};
+    for (final MapEntry(key: photo, value: n) in turns.entries) {
+      try {
+        final head = await _channel.invokeMethod<Uint8List>('readHead', {'id': photo.id, 'length': orientationHead});
+        final edit = head == null ? null : turnLeft(head, n);
+        if (edit == null) continue;
+        await _channel.invokeMethod<void>('edit', {
+          'id': photo.id,
+          'offset': edit.offset,
+          'remove': edit.remove,
+          'insert': edit.insert,
+        });
+        saved.add(photo.id);
+      } on PlatformException {
+        // Gone, or not ours to change: reported as not saved.
+      }
+    }
+    return saved;
+  }
 
   @override
   Future<Set<String>> delete(List<Photo> photos) async {

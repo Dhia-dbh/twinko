@@ -62,6 +62,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
   /// Moving photos to or from the trash; input is ignored meanwhile.
   bool _busy = false;
 
+  /// Goes up when photos were changed, so the grid loads them again.
+  int _edits = 0;
+
   /// The group the selection was last set up for.
   int? _onScreen;
 
@@ -389,6 +392,46 @@ class _ReviewScreenState extends State<ReviewScreen> {
     setState(() => _keep.remove(p.id));
   }
 
+  /// Saves the photos turned in full screen.  Refused, they show as before.
+  Future<void> _saveTurns(Map<String, int> turns) async {
+    final photos = {
+      for (final p in s.current.photos)
+        if (turns.containsKey(p.id)) p: turns[p.id]!,
+    };
+    setState(() => _busy = true);
+    var saved = <String>{};
+    try {
+      saved = await widget.source.rotate(photos);
+      for (final MapEntry(key: p, value: n) in photos.entries) {
+        if (!saved.contains(p.id)) continue;
+        if (n.isEven) continue;
+        final w = p.width;
+        p.width = p.height;
+        p.height = w;
+      }
+    } catch (_) {
+      // Said below, like a refusal.
+    }
+    // Pictures already decoded still show the old way up.
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+    // Their new sizes; a scan still running writes the groups itself.
+    if (saved.isNotEmpty && s.complete) {
+      try {
+        await widget.store.saveGroups(s);
+      } catch (_) {
+        // Only the sizes shown next time are behind.
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _edits++;
+    });
+    if (saved.length < photos.length) _say('${formatCount(photos.length - saved.length, 'rotation')} not saved.');
+  }
+
   /// Full screen from photo [index].  Moving to another group from there
   /// (keep, Enter, Ctrl+Z) reopens it on that group, so full screen stays on.
   Future<void> _open(int index) async {
@@ -414,6 +457,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
       );
       first = false;
       if (result == null || !mounted) return;
+      if (result.turns.isNotEmpty) await _saveTurns(result.turns);
+      if (!mounted) return;
       if (result.keepOnly != null) {
         await _commit({result.keepOnly!});
       } else {
@@ -703,6 +748,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                                 key: ValueKey(s.index),
                                 group: g,
                                 source: widget.source,
+                                edits: _edits,
                                 mode: _shownMode,
                                 keep: _keep,
                                 picked: _picked,
@@ -787,6 +833,7 @@ class _GroupGrid extends StatelessWidget {
     super.key,
     required this.group,
     required this.source,
+    required this.edits,
     required this.mode,
     required this.keep,
     required this.picked,
@@ -799,6 +846,9 @@ class _GroupGrid extends StatelessWidget {
 
   final PhotoGroup group;
   final PhotoSource source;
+
+  /// Tiles load their photo again when this changes.
+  final int edits;
   final ReviewMode mode;
   final Set<String> keep;
   final String? picked;
@@ -850,6 +900,7 @@ class _GroupGrid extends StatelessWidget {
               width: tw,
               height: th,
               child: _PhotoTile(
+                key: ValueKey(edits),
                 photo: photos[i],
                 index: i,
                 count: photos.length,
@@ -886,6 +937,7 @@ enum _TileState { neutral, kept, dropped }
 
 class _PhotoTile extends StatelessWidget {
   const _PhotoTile({
+    super.key,
     required this.photo,
     required this.index,
     required this.count,

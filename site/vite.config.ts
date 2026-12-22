@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defaultClientConditions, defineConfig } from 'vite';
+import { unvoiced } from './scripts/tour-lines.ts';
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const bytes = (p: string) => statSync(at(p)).size;
@@ -38,6 +39,15 @@ export default defineConfig({
   build: { target: 'es2023', assetsInlineLimit: 0 },
   optimizeDeps: { exclude: ['onnxruntime-web'] },
   plugins: [
+    {
+      // What Ko says and what is heard must match, to the letter.
+      name: 'every-line-has-a-voice',
+      apply: 'build',
+      buildStart() {
+        const missing = unvoiced(at('.'));
+        if (missing.length) this.error(`No recording for: ${missing.join(' | ')}. Run scripts/make-voice.py.`);
+      },
+    },
     { name: 'site-origin', transformIndexHtml: (html) => html.replaceAll('%ORIGIN%', origin) },
   ],
 });

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -14,7 +15,15 @@ import 'keep_bar.dart';
 import 'keys.dart';
 
 class ViewerResult {
-  ViewerResult({this.keepOnly, this.kept, this.keepOne, this.index, this.next = false, this.undo = false});
+  ViewerResult({
+    this.keepOnly,
+    this.kept,
+    this.keepOne,
+    this.index,
+    this.next = false,
+    this.undo = false,
+    this.turns = const {},
+  });
 
   /// "Keep one" mode: the photo to keep.
   final String? keepOnly;
@@ -33,6 +42,9 @@ class ViewerResult {
 
   /// Ctrl+Z: take back the previous group and show it, staying full screen.
   final bool undo;
+
+  /// Quarter turns to the left still to be saved, by photo id.
+  final Map<String, int> turns;
 }
 
 /// Full-screen, zoomable view of one group's photos.  Swipe between them on
@@ -152,9 +164,35 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
     });
   }
 
+  /// Quarter turns to the left made here, by photo id.  Shown at once; the
+  /// caller saves them when full screen closes, all in one go.
+  final _turns = <String, int>{};
+
+  Map<String, int> get _unsaved => {
+    for (final e in _turns.entries)
+      if (e.value % 4 != 0) e.key: e.value % 4,
+  };
+
+  void _rotate() {
+    final p = widget.group.photos[_index];
+    if (!widget.source.canRotate(p)) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Only JPEG photos can be rotated for now.')));
+      return;
+    }
+    HapticFeedback.selectionClick();
+    setState(() {
+      _turns[p.id] = (_turns[p.id] ?? 0) + 1;
+      _zoomAnim.stop();
+      _zoom.value = Matrix4.identity();
+      _zoomed = false;
+    });
+  }
+
   void _close() => Navigator.of(context).maybePop();
 
-  ViewerResult get _result => ViewerResult(kept: _kept, keepOne: _keepOne, index: _index);
+  ViewerResult get _result => ViewerResult(kept: _kept, keepOne: _keepOne, index: _index, turns: _unsaved);
 
   /// Space: keeps only the photo shown ("Keep one") or toggles it ("Keep
   /// several").
@@ -162,7 +200,7 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
     if (_choiceLocked) return;
     final p = widget.group.photos[_index];
     if (_keepOne) {
-      Navigator.of(context).pop(ViewerResult(keepOnly: p.id));
+      Navigator.of(context).pop(ViewerResult(keepOnly: p.id, turns: _unsaved));
     } else {
       _toggle(p.id);
     }
@@ -253,7 +291,7 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
     HapticFeedback.selectionClick();
     setState(() => _picked = id);
     final apply = Timer(kDoubleTapTimeout, () {
-      if (mounted && _picked == id) Navigator.of(context).pop(ViewerResult(keepOnly: id));
+      if (mounted && _picked == id) Navigator.of(context).pop(ViewerResult(keepOnly: id, turns: _unsaved));
     });
     return () {
       apply.cancel();
@@ -272,12 +310,18 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
   /// and goes on to the next group.
   void _apply() {
     if (_kept.isEmpty) return;
-    Navigator.of(context).pop(ViewerResult(kept: _kept, keepOne: false, index: _index, next: true));
+    Navigator.of(context).pop(ViewerResult(kept: _kept, keepOne: false, index: _index, next: true, turns: _unsaved));
   }
 
-  void _keepAll() => Navigator.of(
-    context,
-  ).pop(ViewerResult(kept: {for (final p in widget.group.photos) p.id}, keepOne: _keepOne, index: _index, next: true));
+  void _keepAll() => Navigator.of(context).pop(
+    ViewerResult(
+      kept: {for (final p in widget.group.photos) p.id},
+      keepOne: _keepOne,
+      index: _index,
+      next: true,
+      turns: _unsaved,
+    ),
+  );
 
   /// Each photo's folder and place, asked once.
   final _details = <String, Future<List<String?>>>{};
@@ -290,7 +334,7 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     final k = e.logicalKey;
     if (e is KeyDownEvent && k == LogicalKeyboardKey.keyZ && HardwareKeyboard.instance.isControlPressed) {
-      if (widget.canUndo) Navigator.of(context).pop(ViewerResult(keepOne: _keepOne, undo: true));
+      if (widget.canUndo) Navigator.of(context).pop(ViewerResult(keepOne: _keepOne, undo: true, turns: _unsaved));
       return KeyEventResult.handled;
     }
     if (e is KeyDownEvent && (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter)) {
@@ -303,6 +347,8 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
       _go(1);
     } else if (e is KeyDownEvent && k == LogicalKeyboardKey.space) {
       _choose();
+    } else if (e is KeyDownEvent && k == LogicalKeyboardKey.keyR && widget.source.canEdit) {
+      _rotate();
     } else if (e is KeyDownEvent && (k == LogicalKeyboardKey.keyF || k == LogicalKeyboardKey.escape)) {
       _close();
     } else {
@@ -345,6 +391,16 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
                   ),
                 ],
               ),
+              // Light edits, one icon each.
+              actions: [
+                if (widget.source.canEdit)
+                  IconButton(
+                    onPressed: _rotate,
+                    tooltip: _arrows ? 'Rotate left (R)' : 'Rotate left',
+                    icon: const Icon(Icons.rotate_90_degrees_ccw_rounded),
+                  ),
+                const SizedBox(width: 8),
+              ],
             ),
             body: Column(
               children: [
@@ -387,10 +443,13 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
                                   kept: _keepOne ? _picked == photos[i].id : _kept.contains(photos[i].id),
                                   // "Keep one" has nothing to undo; zoomed in, a tap does nothing.
                                   hint: !_keepOne && !(i == _index && _choiceLocked),
-                                  child: Image(
-                                    image: widget.source.image(photos[i], size: size),
-                                    fit: BoxFit.contain,
-                                    gaplessPlayback: true,
+                                  child: _Turned(
+                                    turns: _turns[photos[i].id] ?? 0,
+                                    child: Image(
+                                      image: widget.source.image(photos[i], size: size),
+                                      fit: BoxFit.contain,
+                                      gaplessPlayback: true,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -432,6 +491,7 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
                   source: widget.source,
                   current: _index,
                   kept: _keepOne ? null : _kept,
+                  turns: _turns,
                   onTap: _goTo,
                 ),
                 SafeArea(
@@ -449,6 +509,7 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
                       leading: _Details(
                         key: ValueKey(p.id),
                         photo: p,
+                        sideways: (_turns[p.id] ?? 0).isOdd,
                         more: _details[p.id] ??= Future.wait([
                           widget.source.folder(p),
                           Places.ofPhoto(p, widget.source),
@@ -464,6 +525,24 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
       ),
     );
   }
+}
+
+/// [child] after [turns] quarter turns to the left, fitted anew each time;
+/// a new turn swings into place.
+class _Turned extends StatelessWidget {
+  const _Turned({required this.turns, required this.child});
+  final int turns;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: turns.toDouble()),
+    duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 220),
+    curve: Curves.easeOutCubic,
+    // How far the turn still has to go, back to the right.
+    builder: (_, done, child) => Transform.rotate(angle: (turns - done) * math.pi / 2, child: child),
+    child: RotatedBox(quarterTurns: -turns, child: child),
+  );
 }
 
 /// Marks on the photo itself.  Kept: a white outline and a check in its
@@ -534,9 +613,12 @@ class _SnappyPagePhysics extends PageScrollPhysics {
 /// The photo's time, folder, place, size and file size, beside the keep
 /// button.
 class _Details extends StatelessWidget {
-  const _Details({super.key, required this.photo, required this.more});
+  const _Details({super.key, required this.photo, required this.sideways, required this.more});
 
   final Photo photo;
+
+  /// Turned here by a quarter, so its width and height trade places.
+  final bool sideways;
 
   /// Its folder and place.
   final Future<List<String?>> more;
@@ -552,7 +634,10 @@ class _Details extends StatelessWidget {
       builder: (_, snap) {
         final folder = snap.data?[0], place = snap.data?[1];
         final head = [if (p.timeReliable && p.takenAt != null) formatTime(p.takenAt!), ?folder].join(' · ');
-        final size = [if (p.width > 0) '${p.width}×${p.height}', if (p.bytes > 0) formatBytes(p.bytes)].join(' · ');
+        final size = [
+          if (p.width > 0) sideways ? '${p.height}×${p.width}' : '${p.width}×${p.height}',
+          if (p.bytes > 0) formatBytes(p.bytes),
+        ].join(' · ');
         return Semantics(
           container: true,
           child: Column(
@@ -602,6 +687,7 @@ class _Filmstrip extends StatefulWidget {
     required this.source,
     required this.current,
     required this.kept,
+    required this.turns,
     required this.onTap,
   });
 
@@ -609,6 +695,7 @@ class _Filmstrip extends StatefulWidget {
   final PhotoSource source;
   final int current;
   final Set<String>? kept;
+  final Map<String, int> turns;
   final ValueChanged<int> onTap;
 
   @override
@@ -693,7 +780,10 @@ class _FilmstripState extends State<_Filmstrip> {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(6),
-                        child: Image(image: source.image(p, size: 160), fit: BoxFit.cover),
+                        child: _Turned(
+                          turns: widget.turns[p.id] ?? 0,
+                          child: Image(image: source.image(p, size: 160), fit: BoxFit.cover),
+                        ),
                       ),
                     ),
                     if (k != null)
