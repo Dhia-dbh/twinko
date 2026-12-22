@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="t"><title id="t">TwinKO</title>
+<rect width="256" height="256" rx="70" fill="#0F0F10"/>
+<rect x="24" y="24" width="208" height="208" rx="56" fill="#F4F1EA"/>
+<g fill="#EDB9AE"><ellipse cx="66" cy="168" rx="17" ry="9"/><ellipse cx="190" cy="168" rx="17" ry="9"/></g>
+<g fill="none" stroke="#161616" stroke-linecap="round">
+<path stroke-width="15" d="M68 130Q90 100 112 130"/>
+<path stroke-width="23" d="M145 101L187 143M187 101L145 143"/>
+<path stroke-width="11" d="M108 176Q128 198 148 176"/>
+</g></svg>

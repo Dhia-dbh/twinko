@@ -71,7 +71,7 @@ ThemeData twinkoTheme(Brightness b) {
   );
 }
 
-/// The TwinKO mark: a tile with twin eyes, one kept, one knocked out.
+/// The TwinKO mark, Ko's face: one eye smiling, its twin knocked out.
 class TwinkoMark extends StatelessWidget {
   const TwinkoMark({super.key, this.size = 28});
   final double size;
@@ -89,19 +89,34 @@ class _MarkPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Drawn on the 256 grid of brand/logo/concepts/b-symbol.svg.
+    // Drawn on the 256 grid of brand/logo/ko-icon.svg.
     canvas.scale(size.width / 256);
     canvas.drawRRect(
       RRect.fromRectAndRadius(const Rect.fromLTWH(24, 24, 208, 208), const Radius.circular(56)),
       Paint()..color = ink,
     );
-    final hole = Paint()..color = ground;
-    canvas.drawCircle(const Offset(90, 122), 27, hole);
-    final x = Paint()
+    final blush = Paint()..color = Tones.pencil.withValues(alpha: .34);
+    canvas.drawOval(const Rect.fromLTWH(49, 159, 34, 18), blush);
+    canvas.drawOval(const Rect.fromLTWH(173, 159, 34, 18), blush);
+    Paint line(double width) => Paint()
       ..color = ground
-      ..strokeWidth = 24;
-    canvas.drawLine(const Offset(142.7, 98.7), const Offset(189.3, 145.3), x);
-    canvas.drawLine(const Offset(189.3, 98.7), const Offset(142.7, 145.3), x);
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = width;
+    canvas.drawPath(
+      Path()
+        ..moveTo(68, 130)
+        ..quadraticBezierTo(90, 100, 112, 130),
+      line(15),
+    );
+    canvas.drawLine(const Offset(145, 101), const Offset(187, 143), line(23));
+    canvas.drawLine(const Offset(187, 101), const Offset(145, 143), line(23));
+    canvas.drawPath(
+      Path()
+        ..moveTo(108, 176)
+        ..quadraticBezierTo(128, 198, 148, 176),
+      line(11),
+    );
   }
 
   @override
