@@ -1,0 +1,223 @@
+/* TwinKO's own screens, light theme. The tour's mock-ups and the live demo
+   share these, so what is shown is what is used. */
+.app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  overflow: hidden;
+}
+.app .muted {
+  color: var(--muted-light);
+}
+.app-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 60px;
+  padding: 8px 8px;
+}
+.app-bar .grow {
+  flex: 1;
+}
+.app-bar h3 {
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.2;
+  padding-left: 8px;
+}
+.app-bar h3 small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted-light);
+}
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+.icon-btn:disabled {
+  opacity: 0.35;
+}
+button.icon-btn:hover:not(:disabled) {
+  background: color-mix(in oklab, currentColor 8%, transparent);
+}
+.counter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 5px 16px 5px 12px;
+  border-radius: 14px;
+  background: var(--paper-high);
+  text-align: left;
+  line-height: 1.25;
+}
+button.counter:hover {
+  background: #d8d2c4;
+}
+.counter b {
+  display: block;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.counter small {
+  display: block;
+  font-size: 12px;
+  color: #4d4a43;
+  font-variant-numeric: tabular-nums;
+}
+.segmented {
+  display: flex;
+  align-self: center;
+  border: 1px solid #8a867c;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.segmented > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 126px;
+  height: 40px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.segmented > * + * {
+  border-left: 1px solid #8a867c;
+}
+.segmented > [aria-pressed='true'],
+.segmented > .on {
+  background: var(--paper-high);
+}
+.segmented:has(:focus-visible) {
+  overflow: visible;
+}
+.segmented > :first-child {
+  border-radius: 999px 0 0 999px;
+}
+.segmented > :last-child {
+  border-radius: 0 999px 999px 0;
+}
+.when {
+  padding: 12px 16px 8px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--muted-light);
+}
+.when small {
+  display: block;
+  font-size: 12px;
+}
+.tiles {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.tile {
+  position: absolute;
+  border-radius: 12px;
+  transition: scale 0.22s var(--out);
+}
+.tile .shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #d9d4c8;
+}
+.tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  border: 3px solid transparent;
+  pointer-events: none;
+}
+.tile.kept::after {
+  border-color: var(--ink);
+}
+.tile.dropped {
+  scale: 0.94;
+}
+.tile.cursor {
+  outline: 2.5px solid var(--edge);
+  outline-offset: 3px;
+}
+.badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #fff;
+  pointer-events: none;
+}
+.badge.check {
+  background: var(--ink);
+  color: var(--paper);
+}
+.badge.ring {
+  scale: 0.875;
+  background: rgb(0 0 0 / 0.26);
+  border: 2px solid #fff;
+}
+.badge.bin {
+  background: rgb(0 0 0 / 0.5);
+  border: 1.5px solid rgb(255 255 255 / 0.75);
+}
+.pill {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.58);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.pill.best {
+  left: 8px;
+  bottom: 8px;
+}
+.pill.key {
+  left: 8px;
+  top: 8px;
+}
+.keep-bar {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 12px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 8px 16px 24px;
+}
+.keep-bar .btn {
+  min-height: 56px;
+  padding: 0 10px;
+  border-radius: 16px;
+}
+.keep-bar .delete {
+  border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent);
+  color: var(--danger);
+}
+.keep-bar .delete:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>TwinKO: keep the best shot, let the twins go</title>
+    <meta name="description" content="TwinKO finds photos of the same moment, lets you keep the best and trashes the rest. Everything runs on your device. Try it in your browser." />
+    <meta name="theme-color" content="#0f0f10" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="TwinKO: keep the best shot, let the twins go" />
+    <meta property="og:description" content="Finds look-alike photos, on your device. Meet Ko, then try it in your browser." />
+    <meta property="og:image" content="%ORIGIN%/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <main>
+      <section class="tour" aria-label="A tour with Ko">
+        <div class="rail"><div class="stage">
+          <header>
+            <svg class="logo" viewBox="24 24 920 208" role="img" aria-label="TwinKO">
+              <rect x="24" y="24" width="208" height="208" rx="56" fill="currentColor" />
+              <path fill="#edb9ae" d="M49 168a17 9 0 1 0 34 0a17 9 0 1 0-34 0ZM173 168a17 9 0 1 0 34 0a17 9 0 1 0-34 0Z" />
+              <g fill="none" stroke="#161616" stroke-linecap="round">
+                <path stroke-width="14" d="M68 130Q90 100 112 130" /><path stroke-width="22" d="M145 101L187 143M187 101L145 143" /><path stroke-width="10" d="M108 176Q128 198 148 176" />
+              </g>
+              <g fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M320 48H400M360 48V184M432 104L454 184L476 120L498 184L520 104M552 104V184M584 184V104M584 140A36 36 0 0 1 656 140V184M696 48V184M772 48L704 120M726 100L776 184" />
+                <rect x="808" y="60" width="112" height="112" rx="44" />
+              </g>
+              <circle cx="552" cy="64" r="15" fill="currentColor" />
+            </svg>
+            <div class="dots" role="img"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </header>
+          <div class="device" aria-hidden="true"></div>
+          <div class="ko-shadow" aria-hidden="true"></div>
+          <div class="ko-body"></div>
+          <div class="bubble" aria-hidden="true">
+            <div class="lines"></div>
+            <svg width="22" height="14" viewBox="0 0 20 12" aria-hidden="true"><path fill="currentColor" d="M0 0H20Q11 6 9 12Q7 4.800 0 0Z" /></svg>
+          </div>
+          <div class="controls on-film">
+            <button class="btn text back" type="button">Back</button>
+            <button class="btn fill next" type="button">Next</button>
+          </div>
+          <div class="sr" role="status"></div>
+        </div></div>
+
+        <div class="stop"><h1><span>Hi, I’m Ko!</span> <span>I find look-alike photos.</span> <span>You keep the best one.</span></h1></div>
+        <div class="stop"><h2><span>Point me at your gallery.</span> <span>I spot look-alikes, even far apart.</span> <span>Nothing is uploaded.</span></h2></div>
+        <div class="stop"><h2><span>Tap the one you like to keep it.</span> <span>Can’t choose? Keep several.</span></h2></div>
+        <div class="stop"><h2><span>Double-tap for full screen.</span></h2></div>
+        <div class="stop"><h2><span>Nothing is permanently deleted.</span> <span>It’s just trashed.</span> <span>Undo brings it back.</span></h2></div>
+        <div class="stop"><h2><span>I work on computers too.</span> <span>Windows and Linux.</span></h2></div>
+        <div class="stop"><h2><span>Want to see me work on real photos?</span></h2></div>
+      </section>
+
+      <section id="try" class="beyond" aria-label="Try TwinKO in your browser">
+        <div class="wrap">
+          <div class="ko-row">
+            <div class="ko-spot"></div>
+            <h2 class="ko-line" aria-live="polite"></h2>
+          </div>
+          <div class="panel app"></div>
+          <div class="settings">
+            <fieldset>
+              <legend>Model</legend>
+              <div class="segmented">
+                <button type="button" data-model="mobile" aria-pressed="true">Fast</button>
+                <button type="button" data-model="balanced" aria-pressed="false">Balanced</button>
+              </div>
+              <p class="model-note mono">MobileNetV4 · 5 MB · runs on any phone</p>
+            </fieldset>
+            <fieldset>
+              <legend><label for="strictness">Grouping</label></legend>
+              <input id="strictness" type="range" min="-1" max="1" step="0.5" value="0" aria-valuetext="Balanced" />
+              <p class="ends"><span>More groups</span><span>Near-identical</span></p>
+            </fieldset>
+            <div class="private">
+              <h3>Your photos stay here</h3>
+              <p>The app’s own models run inside this tab. To check, try the samples once, switch off your connection, then add your own.</p>
+            </div>
+          </div>
+        </div>
+        <div class="toast" role="status"></div>
+      </section>
+
+      <section id="get" class="beyond on-film">
+        <div class="wrap">
+          <h2>Take Ko home</h2>
+          <p class="lead">Free, with its source on GitHub. It works offline, and needs no account and no graphics card.</p>
+          <ul class="platforms">
+            <li>
+              <h3>Android</h3>
+              <p>Android 7 or later. The model is a 5 MB file, small enough for budget phones.</p>
+              <a class="btn fill" href="https://github.com/Dhia-dbh/twinko/releases/latest">Download the APK</a>
+            </li>
+            <li>
+              <h3>Linux and Windows</h3>
+              <p>For folders and backups. No installer yet: build it from source with Flutter.</p>
+              <a class="btn line" href="https://github.com/Dhia-dbh/twinko#build">Build instructions</a>
+            </li>
+          </ul>
+        </div>
+        <footer class="wrap">
+          <p>
+            Made by Dhia Ben Hamouda.
+            <a href="https://github.com/Dhia-dbh/twinko">Source code</a>
+          </p>
+          <p>
+The people in the photos are not real: they were generated with FLUX.1 (<a href="https://huggingface.co/datasets/LucasFang/FLUX-Reason-6M">FLUX-Reason-6M</a>, Apache 2.0). Landscapes from Unsplash by Ahmadreza Sajadi, Benjamin
+            Voros and Tim McCartney. Dates and places are made up. Place names from <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0.
+          </p>
+        </footer>
+      </section>
+    </main>
+    <noscript>
+      <style>
+        .stage { display: none; }
+        .stop { height: auto; color: inherit; }
+        .stop > * { padding: 24px 20px 0; }
+        #try { display: none; }
+      </style>
+    </noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

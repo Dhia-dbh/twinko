@@ -1,4 +1,5 @@
 # Raw model downloads (rebuilt by tools/prepare_models.py)
 /models/
+.playwright-mcp/
 *.log
 __pycache__/

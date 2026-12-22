@@ -1,0 +1,883 @@
+/* Inside the tour the dots show progress; tour.ts moves a step at a time. */
+html.touring {
+  scrollbar-width: none;
+}
+html.touring::-webkit-scrollbar {
+  display: none;
+}
+.tour {
+  position: relative;
+}
+.stop {
+  height: 100svh;
+  /* The words live here for readers and search; Ko says them on stage. */
+  color: transparent;
+  user-select: none;
+  overflow: hidden;
+}
+.stop > * {
+  font-size: 1rem;
+  padding: 40vh var(--gutter) 0;
+}
+.rail {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+  background: var(--film);
+}
+/* The floor and what stands on it. While Ko is alone, nothing else shows. */
+.controls {
+  border-top: 1px solid var(--line-dark);
+  background: #161617;
+}
+.stage :is(.controls, .dots, .logo, .device) {
+  transition: opacity 0.5s;
+}
+.stage.alone :is(.controls, .dots, .logo, .device) {
+  opacity: 0;
+  transition: none;
+  pointer-events: none;
+}
+.stage.alone .controls {
+  visibility: hidden;
+}
+.stage.finale .controls {
+  border-color: transparent;
+  background: none;
+}
+.stage > header {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+  padding: 0 var(--gutter);
+}
+.stage.wide > header {
+  height: 84px;
+}
+.logo {
+  height: 30px;
+  width: auto;
+}
+.stage.wide .logo {
+  height: 36px;
+}
+.dots {
+  display: flex;
+  gap: 6px;
+}
+.dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: #3a3a3d;
+  transition:
+    width 0.35s var(--out),
+    background-color 0.25s;
+}
+.dots i.past {
+  background: var(--muted-dark);
+}
+.dots i.on {
+  width: 22px;
+  background: var(--edge);
+}
+
+/* The device: a contact sheet, then a phone, then a window. */
+.device {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  contain: strict;
+  transition:
+    opacity 0.5s,
+    transform 0.85s var(--out),
+    width 0.85s var(--out),
+    height 0.85s var(--out),
+    border-radius 0.85s var(--out),
+    outline-color 0.4s;
+  outline: 5px solid transparent;
+}
+.device.framed {
+  background: var(--strip);
+  outline-color: var(--blank);
+}
+.device.instant {
+  transition: none;
+}
+.scene {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.3s,
+    visibility 0s 0.3s;
+}
+.scene.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.45s 0.12s;
+}
+
+/* Ko and what it says */
+.ko-body {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  transform-origin: 50% 90.5%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ko-shadow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 70px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.55);
+}
+.bubble {
+  position: absolute;
+  z-index: 2;
+  padding: 14px 18px;
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.35;
+  opacity: 0;
+  scale: 0.9;
+  transform-origin: var(--tail) calc(100% + 14px);
+  transition:
+    opacity 0.12s,
+    scale 0.12s;
+}
+.stage.wide .bubble {
+  padding: 22px 28px 24px;
+  border-radius: 28px;
+  font-size: clamp(21px, 1.1vw + 1.4vh, 38px);
+  line-height: 1.24;
+  letter-spacing: -0.012em;
+}
+.bubble.up {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 0.16s,
+    scale 0.45s var(--out);
+}
+.bubble.ghost {
+  visibility: hidden;
+  transition: none;
+}
+.bubble p + p {
+  margin-top: 0.28em;
+}
+.bubble .unsaid {
+  color: transparent;
+}
+.bubble svg {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: calc(var(--tail) - 11px);
+  color: var(--paper);
+}
+.bubble.beside {
+  transform-origin: -14px 70%;
+}
+.bubble.beside svg {
+  top: auto;
+  bottom: 28%;
+  left: -17px;
+  rotate: 90deg;
+}
+.controls {
+  position: absolute;
+  inset: var(--floor) 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 16px;
+}
+.controls .back {
+  flex: 2;
+  max-width: 150px;
+}
+.controls .next {
+  flex: 3;
+  max-width: 230px;
+}
+
+/* 0 · three takes, one kept */
+.take {
+  --pen: 2;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.take .shot,
+.card-photo .shot {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+/* 6 · photos round Ko */
+.card-photo {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.card-photo .shot {
+  width: auto;
+}
+.stage.finale .controls {
+  inset: auto 0 0;
+  flex-direction: column-reverse;
+  gap: 14px;
+  padding: 0 24px 18px;
+  animation: rise 0.6s 0.25s var(--out) backwards;
+}
+.stage.finale .controls > button {
+  flex: none;
+}
+.stage.finale .controls .back {
+  min-height: 40px;
+  font-size: 14px;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+/* A heartbeat: two beats and a rest, each sending a ring outwards that thins
+   as it grows. The beat uses `scale` and the pointer `transform`, so they add. */
+.stage.finale .controls .next {
+  position: relative;
+  width: min(100%, 340px);
+  max-width: none;
+  min-height: 72px;
+  border-radius: 20px;
+  font-size: 21px;
+  background: var(--edge);
+  color: var(--ink);
+  animation: beat 1.7s 1s infinite;
+  /* Let go, it squeezes below its size and springs back. */
+  transition:
+    background-color 0.18s,
+    transform 0.6s linear(0, 0.9 12%, 1.65 24%, 1.9 34%, 1.7 44%, 1.1 58%, 0.82 68%, 0.8 74%, 0.95 88%, 1);
+}
+.stage.finale .controls .next:hover {
+  background: #f0b04e;
+  transform: scale(1.08);
+  transition:
+    background-color 0.18s,
+    transform 0.28s var(--out);
+}
+.stage.finale .controls .next:active {
+  transform: scale(1.02);
+}
+.stage.finale .controls .next::before,
+.stage.finale .controls .next::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 0 solid var(--edge);
+  border-radius: 20px;
+  opacity: 0;
+  pointer-events: none;
+  animation: ring 1.7s 1.08s infinite;
+}
+.stage.finale .controls .next::after {
+  animation-name: ring-late;
+}
+@keyframes beat {
+  0%,
+  26%,
+  56%,
+  100% {
+    scale: 1;
+    animation-timing-function: ease-out;
+  }
+  11% {
+    scale: 1.055;
+    animation-timing-function: ease-in-out;
+  }
+  38% {
+    scale: 1.035;
+    animation-timing-function: ease-in-out;
+  }
+}
+@keyframes ring {
+  0% {
+    inset: 0;
+    border-width: 5px;
+    border-radius: 20px;
+    opacity: 0.95;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  62%,
+  100% {
+    inset: -30px;
+    border-width: 0.5px;
+    border-radius: 50px;
+    opacity: 0;
+  }
+}
+@keyframes ring-late {
+  0%,
+  27% {
+    inset: 0;
+    border-width: 4px;
+    border-radius: 20px;
+    opacity: 0;
+  }
+  28% {
+    inset: 0;
+    border-width: 4px;
+    border-radius: 20px;
+    opacity: 0.7;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  88%,
+  100% {
+    inset: -22px;
+    border-width: 0.5px;
+    border-radius: 42px;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage.finale .controls .next,
+  .stage.finale .controls .next::before,
+  .stage.finale .controls .next::after {
+    animation: none;
+  }
+}
+
+/* 1 · the lines drawn round look-alikes */
+.outlines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.outlines path {
+  fill: none;
+  stroke: #c47c14;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+}
+.ko-mark {
+  --face: var(--paper);
+}
+
+/* The mock-ups share the app's own styles; these are the extras. */
+.mock {
+  position: absolute;
+  inset: 0;
+}
+.mock .group {
+  position: absolute;
+  inset: 0;
+}
+.mock .tiles {
+  overflow: visible;
+  margin: 0 16px;
+}
+.mock .grow {
+  flex: 1;
+}
+.mock .when {
+  height: 60px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.mock .segmented {
+  flex: none;
+}
+.mock .keep-bar .btn {
+  font-size: 14px;
+}
+.status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex: none;
+  height: 42px;
+  padding: 6px 26px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #55524a;
+}
+.status.dark {
+  color: #fff;
+}
+.status i {
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.home-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 60px;
+  padding: 0 20px;
+  font-size: 22px;
+}
+.chips {
+  display: flex;
+  gap: 8px;
+  padding: 14px 18px;
+}
+.chip {
+  display: flex;
+  gap: 10px;
+  flex: none;
+  padding: 7px 12px;
+  border: 1px solid var(--line-light);
+  border-radius: 9px;
+  font-size: 13px;
+}
+.chip.on {
+  border-color: transparent;
+  background: var(--paper-high);
+}
+.chip b {
+  font: 500 12px/20px var(--mono);
+  color: var(--muted-light);
+}
+.home .card {
+  display: grid;
+  gap: 14px;
+  margin: 6px 18px;
+  padding: 24px 18px 18px;
+  border-radius: 14px;
+  background: var(--paper-low);
+  color: var(--muted-light);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.home .card > b {
+  color: var(--ink);
+  font-size: 25px;
+  font-weight: 400;
+}
+.home .card .src {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.scan-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 18px;
+}
+.scan-head b {
+  font-size: 22px;
+  font-weight: 400;
+}
+.scan-head small {
+  font-size: 13px;
+  color: var(--muted-light);
+}
+.track {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--paper-high);
+  overflow: hidden;
+}
+.track i {
+  display: block;
+  height: 100%;
+  background: var(--edge);
+  transform-origin: 0 50%;
+}
+.thumb {
+  --pen: 4;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 70px;
+  height: 70px;
+}
+.thumb .shot {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.viewer-mock {
+  background: #000;
+  color: #fff;
+  overflow: hidden;
+}
+.v-bar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 10px 18px;
+}
+.v-bar b {
+  display: block;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+.viewer-mock small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #b5b2ab;
+}
+.slide {
+  position: absolute;
+  top: 215px;
+  left: 0;
+  width: 360px;
+  height: 270px;
+}
+.slide .shot {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.slide.kept {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
+}
+.slide .badge,
+.slide.kept .tap {
+  display: none;
+}
+.slide.kept .badge {
+  display: grid;
+}
+.slide .badge.on {
+  top: 12px;
+  right: 12px;
+  background: #fff;
+  color: #000;
+}
+.slide .tap {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: rgb(30 30 30 / 0.75);
+  font-size: 12px;
+  font-weight: 500;
+}
+.v-strip {
+  position: absolute;
+  inset: auto 0 104px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.v-strip > div {
+  width: 44px;
+  height: 56px;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.v-strip > .on {
+  outline: 2px solid #fff;
+}
+.v-strip .shot {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.viewer-mock .keep-bar {
+  position: absolute;
+  inset: auto 0 0;
+}
+.v-meta b {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+.done .app-bar {
+  padding: 8px 16px;
+}
+.done-body {
+  padding: 8px 24px;
+}
+.done .big {
+  font-size: 46px;
+  font-weight: 400;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.fall {
+  position: relative;
+  height: 280px;
+}
+.fall .bin {
+  position: absolute;
+  left: 50%;
+  top: 190px;
+  margin-left: -40px;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 20px;
+  background: var(--paper-high);
+}
+.stack {
+  position: absolute;
+  inset: auto 24px 20px;
+  display: grid;
+  gap: 8px;
+}
+.titlebar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 36px;
+  padding: 0 12px;
+  background: var(--strip);
+  color: var(--muted-dark);
+  font-size: 13px;
+}
+.titlebar span {
+  flex: 1;
+}
+.titlebar i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #4a4a4c;
+}
+.window .when {
+  font-size: 14px;
+}
+/* 5 · a computer: monitor, keyboard and mouse */
+.monitor {
+  position: absolute;
+  top: 0;
+  border: 13px solid #232326;
+  border-radius: 18px;
+  box-shadow: 0 0 0 1.5px #55555a;
+}
+.screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #0b1a2b;
+}
+.screen > .shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.win {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.win .window {
+  border-radius: 12px;
+  box-shadow: 0 14px 40px rgb(0 0 0 / 0.55);
+}
+.taskbar {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  background: rgb(16 17 20 / 0.86);
+  color: var(--paper);
+}
+.taskbar span {
+  display: grid;
+  padding: 3px 9px;
+  border-bottom: 2px solid var(--edge);
+}
+.taskbar b {
+  position: absolute;
+  right: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.pointer {
+  position: absolute;
+  top: -3px;
+  left: -5px;
+  z-index: 4;
+  transform-origin: 5px 3px;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.4));
+}
+.stand {
+  position: absolute;
+  inset-inline: 0;
+}
+.stand i {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  background: #2b2b2f;
+}
+.stand i:first-child {
+  top: 0;
+  bottom: 6px;
+  width: 11%;
+  background: linear-gradient(#17171a, #2b2b2f 70%);
+}
+.stand i:last-child {
+  bottom: 0;
+  width: 27%;
+  height: 9px;
+  border-radius: 9px 9px 3px 3px;
+  background: #3b3b40;
+}
+.keyboard {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px;
+  border-radius: 10px;
+  background: #2b2b2f;
+  box-shadow:
+    0 0 0 1px #4a4a50,
+    0 5px 0 #161618;
+  transform: perspective(700px) rotateX(24deg);
+  transform-origin: 50% 100%;
+}
+.keyboard > div {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  min-height: 0;
+}
+.keyboard :is(i, s) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.keyboard u {
+  flex: 0 0 8px;
+}
+.keyboard i,
+.mouse i {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #4b4b51;
+  color: var(--paper);
+  font: 500 14px/1 var(--sans);
+  transition:
+    background-color 0.1s,
+    transform 0.1s,
+    box-shadow 0.1s;
+}
+.keyboard i {
+  border-radius: 4px;
+  box-shadow: 0 2px 0 #19191b;
+}
+.keyboard i.down {
+  background: var(--edge);
+  color: var(--ink);
+  box-shadow: 0 0 14px rgb(232 163 61 / 0.65);
+  transform: translateY(2px);
+}
+.mouse {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 46% 46% 48% 48% / 36% 36% 44% 44%;
+  background: #4b4b51;
+  box-shadow:
+    0 0 0 1px #5f5f66,
+    0 4px 0 #161618;
+}
+.mouse i {
+  position: absolute;
+  inset: 0 50% 56% 0;
+  border: solid #232326;
+  border-width: 0 1px 2px 0;
+}
+.mouse i.down {
+  background: var(--edge);
+}
+.mouse b {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  width: 6px;
+  height: 20%;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: #18181a;
+}
+.small .keyboard,
+.small .keyboard > div {
+  gap: 3px;
+}
+.small .taskbar {
+  height: 24px;
+}
+.small .taskbar img {
+  width: 17px;
+  height: 17px;
+}
+/* On a phone the window keeps to what matters. */
+.small .window .when {
+  display: none;
+}
+.small .window .segmented {
+  position: absolute;
+  top: 45px;
+  right: 60px;
+}
+.finger {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.86);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+}
+.finger i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  opacity: 0;
+}

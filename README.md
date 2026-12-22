@@ -1,6 +1,6 @@
 # TwinKO
 
-Finds photos of the same moment, lets you keep the best and sends the rest to the trash. Built for phones (Android first) and for photo backups on Linux and Windows. Everything runs on the device.
+Finds photos of the same moment, lets you keep the best and sends the rest to the trash. Built for phones (Android first) and for photo backups on Linux and Windows. **Nothing leaves your device:** the models run on your own phone or PC, with no account and no server.
 
 | Home | Keep one | Keep several |
 |---|---|---|
@@ -19,6 +19,24 @@ Get the Android APK from the [latest release](https://github.com/Dhia-dbh/twinko
 - `TwinKO-<version>.apk`: works on any phone, but is larger.
 
 Android asks you to allow installs from your browser or file manager the first time.
+
+## Privacy
+
+Your photos, their dates and their locations never leave your device. Finding look-alikes, picking the best shot and looking up place names all happen on your own phone or PC.
+
+- **Android:** the app does not ask for the internet permission, so Android itself blocks it from sending anything.
+- **Linux and Windows:** the only thing TwinKO ever downloads is the optional **Accurate** model, from Hugging Face, when you choose it. Nothing is uploaded, and the other two models come with the app.
+- **Website demo:** the same models run inside the browser tab. Photos you add are read there and never uploaded; the page's security policy blocks requests to any other site.
+
+## Requirements
+
+TwinKO is made for ordinary devices:
+
+- **Phone:** Android 7 or later, 32-bit or 64-bit. The default model is a 5 MB file.
+- **PC:** 64-bit Linux or Windows. No graphics card needed; one is used if the system offers it.
+- **Connection:** none, once installed.
+
+As a reference, the website demo, which runs on the processor alone, takes about 15 ms per photo with the Fast model on a 2020 laptop (Intel Core i7-10750H).
 
 ## How it works
 
@@ -70,6 +88,24 @@ Run the desktop app with a folder preselected: `build/linux/x64/release/bundle/t
 
 On Android 12+, Android confirms every trip to the trash unless the app may manage media. TwinKO makes one trip per review session, and offers to turn the confirmation off before the first one (also in Settings). Android 11 has no such setting, so it always asks.
 
+## Website
+
+`site/` introduces TwinKO: Ko walks visitors through the app, then they can try it on sample photos or on up to 30 of their own. It is a static site (Vite and TypeScript) with no backend. The models load straight from `app/assets/models` and run in the browser with ONNX Runtime Web, using the app's own grouping rules.
+
+Node 22, from `site/`:
+
+```sh
+npm install
+npm run dev       # work on it
+npm test          # grouping, review and EXIF checks
+npm run build     # static files in dist/
+npm run preview   # serve dist/ with the security headers of vercel.json
+```
+
+`python3 scripts/make-samples.py` rebuilds the sample photos.
+
+`python3 brand/logo/build_icons.py`, from the repo root, redraws the app icon for Android and Windows.
+
 ## Desktop keys
 
 | Key | Action |
@@ -96,6 +132,7 @@ app/lib/engine    models, image prep, feature cache, scanner, saved progress
 app/lib/sources   phone gallery and folder sources (trash and restore)
 app/lib/ui        screens
 tools/            model preparation and evaluation
+site/             website, with the demo that runs in the browser
 ```
 
-Demo photos in the screenshots are Unsplash images shipped with Pop!_OS, with made-up times and places. Place names: [GeoNames](https://www.geonames.org/) (CC BY 4.0), built with `app/tool/make_places.py`.
+The people in the website's sample photos are not real: they were generated with FLUX.1 and come from the FLUX-Reason-6M dataset (Apache-2.0, ids in `site/scripts/people`). Its landscapes and the demo photos in the screenshots are Unsplash images shipped with Pop!_OS, with made-up times and places. Place names: [GeoNames](https://www.geonames.org/) (CC BY 4.0), built with `app/tool/make_places.py`.
