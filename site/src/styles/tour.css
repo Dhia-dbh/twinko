@@ -113,8 +113,17 @@ html.touring::-webkit-scrollbar {
   pointer-events: none;
 }
 .wake .text {
-  min-height: 40px;
-  font-size: 14px;
+  position: relative;
+  min-height: 28px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 9.8px;
+}
+/* Small to look at, still easy to tap. */
+.wake .text::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 .zzz {
   position: absolute;
@@ -264,6 +273,10 @@ html.touring::-webkit-scrollbar {
 }
 .bubble .unsaid {
   color: transparent;
+}
+/* Logos have their own colors, which `color` cannot hide. */
+.bubble .unsaid svg {
+  visibility: hidden;
 }
 .bubble .lines svg {
   display: inline-block;
