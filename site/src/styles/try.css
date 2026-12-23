@@ -720,6 +720,37 @@ footer {
   line-height: 1.6;
   color: var(--muted-dark);
 }
+.links {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 0 -10px;
+}
+.links a {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  color: var(--paper);
+  transition: background-color 0.18s;
+}
+.links a:hover {
+  background: color-mix(in oklab, currentColor 8%, transparent);
+}
+.links svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+/* Off the icon's top right corner: it opens in a new tab. */
+.links .out {
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  width: 10px;
+  height: 10px;
+}
 
 @media (max-width: 860px) {
   .settings {
