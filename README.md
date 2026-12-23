@@ -105,7 +105,7 @@ npm run preview   # serve dist/ with the security headers of vercel.json
 
 `python3 scripts/make-samples.py` rebuilds the sample photos.
 
-Ko's voice is one recorded clip per line, in `src/assets/voice`. After changing a line in `index.html`, run `scripts/make-voice.py` (its header says how): it records just that line, in the same voice; the build stops if a line has no clip.
+Ko's voice is one recorded clip per line, in `src/assets/voice`. After changing a line in `index.html`, run `scripts/make-voice.py` (its header says how): it records just that line, in the same voice; the build stops if a line has no clip. The faint music under it is original, written by `scripts/make-music.py`.
 
 `python3 brand/logo/build_icons.py`, from the repo root, redraws the app icon for Android and Windows.
 

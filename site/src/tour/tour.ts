@@ -147,7 +147,12 @@ export class Tour {
     };
     this.sound.onclick = () => this.setSound(!this.voice.on);
     this.labelSound();
-    document.addEventListener('visibilitychange', () => document.hidden && this.voice.hush());
+    let inView = false;
+    const staged = () => this.voice.stage(inView && !document.hidden);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.voice.hush();
+      staged();
+    });
     this.body.onclick = () => {
       if (this.opening === 'asleep') return void this.wake(true);
       this.ko.poke();
@@ -156,7 +161,9 @@ export class Tour {
     this.device.onclick = () => this.landed && !this.opening && this.again();
     new IntersectionObserver(([e]) => {
       cancelAnimationFrame(this.frame);
-      if (e!.isIntersecting) this.frame = requestAnimationFrame(this.tick);
+      inView = e!.isIntersecting;
+      staged();
+      if (inView) this.frame = requestAnimationFrame(this.tick);
     }).observe(this.stage);
     document.fonts.ready.then(() => this.layout());
     if (location.hash && seen) document.querySelector(location.hash)?.scrollIntoView({ behavior: 'instant' });
@@ -227,7 +234,7 @@ export class Tour {
   private labelSound() {
     const on = this.voice.on;
     this.sound.replaceChildren(icon(on ? 'soundOn' : 'soundOff', 24));
-    this.sound.setAttribute('aria-label', on ? 'Turn Ko’s voice off' : 'Turn Ko’s voice on');
+    this.sound.setAttribute('aria-label', on ? 'Turn the sound off' : 'Turn the sound on');
   }
 
   // --- Moving -------------------------------------------------------------
