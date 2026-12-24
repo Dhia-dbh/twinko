@@ -140,3 +140,11 @@ site/             website, with the demo that runs in the browser
 ```
 
 Ko's voice on the website is made with [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0), its Windows icon comes from [Simple Icons](https://simpleicons.org) (CC0), and Tux, the Linux penguin, is by Larry Ewing (lewing@isc.tamu.edu) and The GIMP. The people in the website's sample photos are not real: they were generated with FLUX.1 and come from the FLUX-Reason-6M dataset (Apache-2.0, ids in `site/scripts/people`). Its landscapes and the demo photos in the screenshots are Unsplash images shipped with Pop!_OS, with made-up times and places. Place names: [GeoNames](https://www.geonames.org/) (CC BY 4.0), built with `app/tool/make_places.py`.
+
+## License
+
+Copyright (C) 2026 Dhia Ben Hamouda.
+
+TwinKO's code is free software under the [GNU General Public License v3.0](LICENSE). You may use, study, share and change it. If you share a changed version, share its source code under the same license.
+
+The TwinKO name and logo, and the Ko character, are not covered by this license. The models, fonts, place names and images credited above keep their own licenses.
