@@ -20,6 +20,8 @@ Get the Android APK from the [latest release](https://github.com/Dhia-dbh/twinko
 
 Android asks you to allow installs from your browser or file manager the first time.
 
+On 64-bit Linux (Ubuntu 22.04, Fedora 36 or newer), get `TwinKO-<version>-linux-x64.tar.gz` from the same page, unpack it and run `twinko` in the folder. For Windows, [build it](#build) for now.
+
 ## Privacy
 
 Your photos, their dates and their locations never leave your device. Finding look-alikes, picking the best shot and looking up place names all happen on your own phone or PC.
@@ -84,6 +86,8 @@ flutter build apk --release --split-per-abi   # Android
 flutter build linux --release                 # Linux: needs clang, cmake, GTK 3
 flutter build windows --release               # Windows
 ```
+
+Android files meant for others need a private release key: put `storeFile`, `storePassword`, `keyAlias` and `keyPassword` in `app/android/key.properties` (Git ignores it). Without it, the build uses the debug key.
 
 Run the desktop app with a folder preselected: `build/linux/x64/release/bundle/twinko <folder>`.
 
